@@ -7,7 +7,7 @@ import GalleryModal from '../components/GalleryModal.svelte';
 import CollectionHero from '../components/collection/CollectionHero.astro';
 import feestcollectieMedia from '../data/feestcollectie-media.json';
 import { listMedia, randomHeroPhotos, type MediaItem } from '../lib/r2';
-import { CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, formatEuroNl } from '../lib/catalog';
+import { CAKE_SIZES, CAKE_FLAVORS } from '../lib/catalog';
 
 // Live from R2 (cached), with the checked-in list as fallback when R2 is unreachable
 const galleryImages = await listMedia('feestcollectie', feestcollectieMedia as MediaItem[]);
@@ -34,7 +34,13 @@ const knowHow = [
   'Kan sporen van gluten, noten en zuivel bevatten',
 ];
 
-const flavorGroups = FLAVOR_CATEGORIES.map(c => ({ ...c, flavors: CAKE_FLAVORS.filter(f => f.category === c.id) }));
+// One icon per flavour for the flavour showcase (emoji: Font Awesome has no fruit/chocolate icons)
+const FLAVOR_ICONS: Record<string, string> = {
+  'luxe-vanille': '🍦', 'vanille-aardbei': '🍓', 'vanille-lemon-curd': '🍋', 'choco-cappuccino': '☕',
+  'choco-sinaasappel': '🍊', 'red-velvet': '❤️', 'witte-choco-framboos': '🤍', 'pina-colada': '🍍',
+  'botanical-strawberry': '🌿', 'double-chocolate': '🍫', 'choco-salty-caramel': '🍮', 'pink-velvet-cava': '🥂',
+  'pure-pistache': '💚', 'raspberry-rose': '🌹', 'choco-mousse-strawberry': '🍰', 'choco-violette': '💜',
+};
 const minPrice = CAKE_SIZES[0].base;
 ---
 
@@ -97,32 +103,17 @@ const minPrice = CAKE_SIZES[0].base;
         <header class="c-head">
           <span class="eyebrow animate-on-scroll">Smaken</span>
           <h2 class="section-title" data-split>Kies je smaakcombinatie</h2>
-          <p class="c-lead animate-on-scroll">De prijs hangt af van de luxe van de ingrediënten en de vulling. Een toeslag geldt per persoon.</p>
+          <p class="c-lead animate-on-scroll">{CAKE_FLAVORS.length} smaken om uit te kiezen. Bij een gestapelde taart mag elke laag een andere smaak hebben.</p>
         </header>
-        <div class="flavor-grid">
-          {flavorGroups.map((g, i) => (
-            <div class={`flavor-card animate-on-scroll stagger-${i + 1}`}>
-              <h3>{g.name}<span>{g.surcharge ? `+ ${formatEuroNl(g.surcharge)} p.p.` : 'inbegrepen'}</span></h3>
-              <ul>
-                {g.flavors.map(f => (<li><strong>{f.label}</strong><p>{f.description}</p></li>))}
-              </ul>
-            </div>
+        <ul class="flavors">
+          {CAKE_FLAVORS.map((f, i) => (
+            <li class="flavor animate-on-scroll" style={`--i:${i % 8}`} tabindex="0">
+              <span class="flavor-icon" aria-hidden="true">{FLAVOR_ICONS[f.value] ?? '🍰'}</span>
+              <strong>{f.label}</strong>
+              <span class="flavor-desc">{f.description}</span>
+            </li>
           ))}
-        </div>
-      </div>
-    </section>
-
-    <!-- Tarieven teaser -->
-    <section id="prijzen" class="section c-section">
-      <div class="container">
-        <a href="/tarieven" class="price-teaser animate-on-scroll" data-tilt="3">
-          <span class="pt-amount"><small>vanaf</small>€{minPrice}</span>
-          <span class="pt-body">
-            <strong>Tarieven & prijscalculator</strong>
-            <span>Bereken in een paar klikken wat jouw taart kost: per formaat, aantal lagen en smaak, met voorschot.</span>
-          </span>
-          <span class="pt-go" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></span>
-        </a>
+        </ul>
       </div>
     </section>
 
@@ -197,40 +188,48 @@ const minPrice = CAKE_SIZES[0].base;
   .layer p { margin: 0.2rem 0 0; color: var(--color-text-muted); font-size: 0.92rem; line-height: 1.6; }
   .c-lead { max-width: 42rem; margin: 0.75rem auto 0; color: var(--color-text-muted); line-height: 1.7; }
 
-  .flavor-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; }
-  .flavor-card { padding: 1.5rem 1.6rem; border-radius: 1.25rem; background: #fff; border: 1px solid var(--color-border-light); box-shadow: var(--shadow-md); }
-  .flavor-card h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 0 0.9rem; font-family: var(--font-heading); font-size: 1.6rem; }
-  .flavor-card h3 span { font-family: var(--font-body); font-size: 0.8rem; font-weight: 800; color: var(--color-primary-dark); background: var(--color-secondary); padding: 0.25rem 0.7rem; border-radius: 999px; white-space: nowrap; }
-  .flavor-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
-  .flavor-card strong { font-size: 0.95rem; }
-  .flavor-card p { margin: 0.1rem 0 0; font-size: 0.86rem; line-height: 1.55; color: var(--color-text-muted); }
+  .flavors { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; max-width: 64rem; }
+  .flavor {
+    position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem;
+    min-height: 10.5rem; padding: 1.25rem 0.9rem; border-radius: 1.25rem; text-align: center; cursor: default; outline: none;
+    background: #fff; border: 1px solid var(--color-border-light); box-shadow: var(--shadow-md);
+    transition: transform 300ms var(--ease-spring), box-shadow 300ms, border-color 200ms;
+  }
+  .flavor-icon {
+    width: 4rem; height: 4rem; border-radius: 1.3rem; display: grid; place-items: center; font-size: 2rem; line-height: 1;
+    background: linear-gradient(135deg, #FDEEF0, #FBD9DE); transition: transform 600ms var(--ease-spring);
+  }
+  .flavor strong { font-size: 0.95rem; line-height: 1.3; }
+  /* Description slides over the tile on hover / tap (focus) */
+  .flavor-desc {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; font-size: 0.85rem; line-height: 1.5; color: #fff;
+    background: radial-gradient(80% 80% at 20% 10%, #F2A0AA, transparent 70%), linear-gradient(160deg, #E8788A, #D45A6A);
+    opacity: 0; transform: translateY(12px); transition: opacity 300ms ease, transform 400ms var(--ease-out-expo); pointer-events: none;
+  }
+  .flavor:focus-visible { border-color: #E8788A; }
+  .flavor:focus .flavor-desc { opacity: 1; transform: none; }
+  @media (hover: hover) {
+    .flavor:hover { transform: translateY(-4px); box-shadow: 0 20px 40px -24px rgba(212, 90, 106, 0.6); }
+    .flavor:hover .flavor-desc { opacity: 1; transform: none; }
+    .flavor:hover .flavor-icon { transform: rotate(-10deg) scale(1.1); }
+  }
 
-  .price-teaser { display: flex; align-items: center; gap: 1.5rem; max-width: 52rem; margin: 0 auto; padding: 1.25rem 1.5rem 1.25rem 1.25rem; border-radius: 1.5rem; background: #fff; border: 1px solid var(--color-border-light); box-shadow: 0 30px 60px -36px rgba(212, 90, 106, 0.55); color: inherit; text-decoration: none; transition: border-color 200ms; }
-  .price-teaser:hover { border-color: #F2A0AA; }
-  .pt-amount { display: grid; place-items: center; align-content: center; gap: 0.4rem; flex-shrink: 0; width: 7rem; height: 7rem; border-radius: 1.2rem; color: #fff; font-family: var(--font-heading); font-size: 2.4rem; font-weight: 700; line-height: 1; background: radial-gradient(80% 80% at 20% 10%, #F2A0AA, transparent 70%), linear-gradient(160deg, #E8788A, #D45A6A); }
-  .pt-amount small { font-family: var(--font-body); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; opacity: 0.85; }
-  .pt-body { display: grid; gap: 0.3rem; flex: 1; }
-  .pt-body strong { font-family: var(--font-heading); font-size: 1.8rem; line-height: 1.1; }
-  .pt-body span { color: var(--color-text-muted); font-size: 0.95rem; line-height: 1.55; }
-  .pt-go { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--color-secondary); color: var(--color-primary-dark); transition: transform 400ms var(--ease-spring), background 200ms; }
-  @media (hover: hover) { .price-teaser:hover .pt-go { transform: translateX(4px); background: #FBD9DE; } }
 
   .order-intro { color: var(--color-text-muted); margin: 0 0 1.25rem; }
 
   @media (max-width: 900px) {
     .layers-grid { grid-template-columns: 1fr; gap: 2rem; }
     .layer { margin-left: 0; }
-    .flavor-grid { grid-template-columns: 1fr; }
+    .flavors { grid-template-columns: repeat(3, 1fr); }
   }
   @media (max-width: 480px) {
     .fact { padding: 1.25rem 0.75rem; }
     .fact-icon { width: 3rem; height: 3rem; font-size: 1.15rem; }
     .layer { padding: 1rem 1.1rem; }
-    .flavor-card { padding: 1.2rem 1.1rem; }
-    .flavor-card h3 { font-size: 1.35rem; }
-    .price-teaser { flex-wrap: wrap; gap: 1rem; padding: 1.1rem; }
-    .pt-amount { width: 5.5rem; height: 5.5rem; font-size: 1.9rem; }
-    .pt-body { flex-basis: calc(100% - 7rem); }
-    .pt-go { display: none; }
+    .flavors { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+    .flavor { min-height: 9.5rem; padding: 1rem 0.6rem; }
+    .flavor-icon { width: 3.4rem; height: 3.4rem; font-size: 1.7rem; }
+    .flavor strong { font-size: 0.88rem; }
+    .flavor-desc { font-size: 0.78rem; padding: 0.75rem; }
   }
 </style>
