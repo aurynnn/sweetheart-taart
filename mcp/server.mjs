@@ -18,7 +18,7 @@
 
 import { createInterface } from 'node:readline';
 import {
-  PRODUCTS, EVENTS, CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, FLAVORS, TOPPERS, MINI_TYPES,
+  PRODUCTS, EVENTS, CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, TOPPERS, MINI_TYPES,
   KOEKJES_QTY, MINI_MAX, MAX_ITEMS, PICKUP_TIMES, itemPrice, itemDeposit, itemSummary, validateItem,
   EMAIL_RE, isValidPhone,
 } from '../src/lib/catalog.ts';
@@ -154,7 +154,8 @@ const tools = {
       cakeSizes: CAKE_SIZES.map(({ value, persons, layers, base, deposit }) => ({ value, persons, layers, base, deposit })),
       flavorCategories: FLAVOR_CATEGORIES,
       cakeFlavors: CAKE_FLAVORS.map(({ value, label, category }) => ({ value, label, category })),
-      otherFlavors: FLAVORS.map((o) => o.value),
+      koekjeFlavors: KOEKJE_FLAVORS.map((o) => o.value),
+      miniFlavor: { format: 'cake|vulling|afwerking', parts: MINI_FLAVOR_PARTS.map((p) => ({ part: p.key, values: p.options.map((o) => o.value) })) },
       toppers: TOPPERS.map(({ value, label, hint }) => ({ value, label, hint })),
       miniTypes: MINI_TYPES, koekjes: KOEKJES_QTY, miniMax: MINI_MAX, maxItems: MAX_ITEMS, pickupTimes: PICKUP_TIMES,
     }),

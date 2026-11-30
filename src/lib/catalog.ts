@@ -102,7 +102,35 @@ export const CAKE_FLAVORS: CakeFlavor[] = [
   { value: 'choco-violette', label: 'Choco Violette', category: 3, description: 'Chocoladebiscuit gevuld met een exclusieve vulling van violette en bosvruchten.' },
 ];
 
-/** Flavours for koekjes and mini-gebak (the cake list above is only for the feesttaart). */
+/** Cookies: vanilla or chocolate dough; the decoration is to order (client, nov 2026). */
+export const KOEKJE_FLAVORS: Option[] = [
+  { value: 'vanille', label: 'Vanille' },
+  { value: 'chocolade', label: 'Chocolade' },
+];
+
+/** Cupcakes / mini cupcakes: cake + filling + finish, stored as "cake|vulling|afwerking". */
+export const MINI_FLAVOR_PARTS: Array<{ key: 'cake' | 'vulling' | 'afwerking'; label: string; options: Option[] }> = [
+  { key: 'cake', label: 'Cake', options: [{ value: 'vanille', label: 'Vanille' }, { value: 'chocolade', label: 'Chocolade' }] },
+  { key: 'vulling', label: 'Vulling', options: [{ value: 'pistache', label: 'Pistache' }, { value: 'donkere-chocolade', label: 'Donkere chocolade' }, { value: 'witte-chocolade', label: 'Witte chocolade' }, { value: 'aardbei', label: 'Aardbei' }] },
+  { key: 'afwerking', label: 'Afwerking', options: [{ value: 'meringue', label: 'Meringue botercrème' }, { value: 'chocolade', label: 'Chocolade botercrème' }] },
+];
+export const MINI_FLAVOR_DEFAULT = MINI_FLAVOR_PARTS.map(p => p.options[0].value).join('|');
+
+/** "vanille|pistache|meringue" → ['vanille', 'pistache', 'meringue'] when every part is valid, else null. */
+export function miniFlavorParts(value: string | undefined): string[] | null {
+  const parts = (value ?? '').split('|');
+  if (parts.length !== MINI_FLAVOR_PARTS.length) return null;
+  return parts.every((v, i) => MINI_FLAVOR_PARTS[i].options.some(o => o.value === v)) ? parts : null;
+}
+
+/** Valid flavour for a non-cake product (old values stay valid so earlier drafts/orders still work). */
+function isValidOtherFlavor(product: ProductId, value: string): boolean {
+  if (product === 'koekjes' && KOEKJE_FLAVORS.some(o => o.value === value)) return true;
+  if (product === 'mini-gebak' && miniFlavorParts(value)) return true;
+  return FLAVORS.some(o => o.value === value);
+}
+
+/** Old flavour list for koekjes and mini-gebak — kept only to label earlier orders. */
 export const FLAVORS: Option[] = [
   { value: '', label: 'Geen voorkeur', hint: 'Ik adviseer je graag' },
   { value: 'vanille-bisquit-slagroom', label: 'Vanille biscuit met slagroom' },
@@ -156,7 +184,9 @@ export function flavorLabel(value: string | undefined): string {
     const names = LAYER_NAMES[layers.length] ?? layers.map((_, i) => `Laag ${i + 1}`);
     return layers.map((v, i) => `${names[i]}: ${cakeFlavor(v)?.label ?? 'geen voorkeur'}`).join(' · ');
   }
-  return cakeFlavor(value)?.label ?? optionLabel(FLAVORS, value);
+  const mini = miniFlavorParts(value);
+  if (mini) return mini.map((v, i) => `${MINI_FLAVOR_PARTS[i].label}: ${optionLabel(MINI_FLAVOR_PARTS[i].options, v)}`).join(' · ');
+  return cakeFlavor(value)?.label ?? KOEKJE_FLAVORS.find(o => o.value === value)?.label ?? optionLabel(FLAVORS, value);
 }
 
 export function topperLabel(value: string | undefined): string {
@@ -235,7 +265,7 @@ export function validateItem(item: AanvraagItem): string[] {
         if (layers.length > (cakeSize(item)?.layers ?? 1)) errors.push('Meer smaken dan lagen');
       } else if (!cakeFlavor(item.flavor)) errors.push('Onbekende smaak');
     }
-  } else if (item.flavor && !FLAVORS.some(o => o.value === item.flavor)) errors.push('Onbekende smaak');
+  } else if (item.flavor && !isValidOtherFlavor(item.product, item.flavor)) errors.push('Onbekende smaak');
   if (item.product === 'koekjes') {
     const q = Number(item.quantity);
     if (!Number.isInteger(q) || q < KOEKJES_QTY.min || q > KOEKJES_QTY.max) errors.push(`Minstens ${KOEKJES_QTY.min} koekjes`);
