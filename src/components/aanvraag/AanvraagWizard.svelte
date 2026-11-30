@@ -596,8 +596,8 @@
                 <div class="grid-2">
                   <label class="field">
                     <span class="legend">Allergieën <small>(optioneel)</small></span>
-                    <textarea rows="2" maxlength="500" placeholder="bv. lactosevrij, noten…" bind:value={editor.allergies}></textarea>
-                    <small class="hint">Let op: al mijn taarten kunnen sporen van gluten, noten en zuivel bevatten.</small>
+                    <textarea rows="2" maxlength="500" placeholder="bv. lactose-intolerant, koemelkallergie, notenallergie, glutenvrij…" bind:value={editor.allergies}></textarea>
+                    <small class="hint">Mogelijk: lactose-intolerantie of koemelkallergie, notenallergie en glutenvrij (niet geschikt voor coeliakiepatiënten). Let op: alles kan sporen van gluten, noten en zuivel bevatten.</small>
                   </label>
                   <label class="field">
                     <span class="legend">Wensen & thema <small>(optioneel)</small></span>
