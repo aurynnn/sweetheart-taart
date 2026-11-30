@@ -18,9 +18,9 @@ const galleryImages = await listMedia('koekjescollectie');
 const heroPhotos = randomHeroPhotos(galleryImages, [img('koekejs.png'), img('sweetheart.taart_1641141988_2742420221900333997_8631104567.jpg'), img('sweetheart.taart_1557306214_2039154781586553919_8631104567.jpg')]);
 
 const presentations = [
-  { title: 'Op stok', text: 'Perfect als attentie, bedankje of in een mooi potje als blikvanger.', icon: 'fa-gift', image: img('koek_geel.jpg') },
-  { title: 'In zakje', text: 'Mooi verpakt met lint — handig om uit te delen aan de gasten.', icon: 'fa-bag-shopping', image: img('sweetheart.taart_1557306314_2039155620111759877_8631104567.jpg') },
-  { title: 'Op schaaltje', text: 'Elegant gepresenteerd voor op de dessert- of sweet table.', icon: 'fa-plate-wheat', image: img('koek_wit_thumb.jpg') },
+  { title: 'Op stok', text: 'Apart verpakt. Perfect als attentie, bedankje of in een mooi potje als blikvanger.', icon: 'fa-gift', image: img('koek_geel.jpg') },
+  { title: 'In zakje', text: 'Apart verpakt met lint, handig om uit te delen aan de gasten.', icon: 'fa-bag-shopping', image: img('sweetheart.taart_1557306314_2039155620111759877_8631104567.jpg') },
+  { title: 'In een doos', text: 'Los in een mooie doos, niet apart verpakt. Ideaal voor op de dessert- of sweet table.', icon: 'fa-box-open', image: img('koek_wit_thumb.jpg') },
 ];
 
 const occasions = [
@@ -40,7 +40,7 @@ const priceFactors = [
 ];
 ---
 
-<Layout title="Koekjescollectie" description="Knap knapperig en prachtig versierd! Koekjes op stok, in zakjes of op schaaltjes. Perfect voor geboorte, verjaardag, communie of trouw." bodyClass="collection-page">
+<Layout title="Koekjescollectie" description="Knap knapperig en prachtig versierd! Koekjes op stok, in zakjes of los in een doos. Perfect voor geboorte, verjaardag, communie of trouw." bodyClass="collection-page">
   <Header />
 
   <main id="koekjes-main" class="collection">
@@ -48,11 +48,11 @@ const priceFactors = [
       id="koekjes-hero"
       badge="Koekjescollectie"
       title="Knap knapperig"
-      subtitle="Koekjes op stok, in een zakje of op een schaaltje… een heerlijke traktatie voor geboorte, verjaardag, lentefeest, communie, huwelijk en meer."
+      subtitle="Koekjes op stok, in een zakje of los in een doos… een heerlijke traktatie voor geboorte, verjaardag, lentefeest, communie, huwelijk en meer."
       product="koekjes"
       ctaLabel="Bestellen"
       photos={heroPhotos}
-      highlights={[{ icon: 'fa-wand-magic-sparkles', label: 'Elk koekje een kunstwerkje' }, { icon: 'fa-paintbrush', label: 'Versierd naar wens' }, { icon: 'fa-euro-sign', label: 'Vanaf €3 per koekje' }]}
+      highlights={[{ icon: 'fa-wand-magic-sparkles', label: 'Elk koekje een kunstwerkje' }, { icon: 'fa-paintbrush', label: 'Versierd naar wens' }, { icon: 'fa-euro-sign', label: 'Vanaf €4,50 per koekje' }]}
     />
 
     <!-- Presentations -->
@@ -62,7 +62,7 @@ const priceFactors = [
           <span class="eyebrow animate-on-scroll">Presentatie</span>
           <h2 class="section-title" data-split>Elk koekje een klein kunstwerkje</h2>
           <p class="section-subtitle mx-auto animate-on-scroll stagger-1">
-            Vanille of chocolade, en de afwerking helemaal naar wens: op stok, in een zakje of op een schaaltje.
+            Vanille of chocolade, en de afwerking helemaal naar wens: op stok, in een zakje of los in een doos.
           </p>
         </header>
         <div class="c-grid-3">
@@ -92,9 +92,9 @@ const priceFactors = [
         <div class="c-price-card animate-on-scroll" data-tilt="3">
           <div class="c-price">
             <span class="c-price-label">Vanaf</span>
-            <span class="c-price-amount">€<span data-counter="3" data-counter-from="0">3</span></span>
+            <span class="c-price-amount">€<span data-counter="4.50" data-counter-from="0" data-counter-decimals="2">4,50</span></span>
             <span class="c-price-unit">per koekje</span>
-            <small>(niet op stok en niet verpakt)</small>
+            <small>(los in een doos, niet apart verpakt)</small>
           </div>
           <div class="c-price-body">
             <h3>De prijs hangt af van</h3>
