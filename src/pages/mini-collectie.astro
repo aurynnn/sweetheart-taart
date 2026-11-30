@@ -22,11 +22,15 @@ const products = [
   { title: "Pavlova's", text: 'Luchtige schuimgebakjes met verse vruchten en room.', icon: 'fa-cloud', tone: 'lilac' as const },
 ];
 
-const sweet = ['Chocolade', 'Noten', 'Karamel', 'Fruit', 'Vanille'];
-const special = ['Lavendel', 'Rozentoets', 'Koffielikeur', 'Amandellikeur'];
+// Cupcake options (client, nov 2026)
+const cupcakeOptions = [
+  { label: 'Cake', items: ['Vanille', 'Chocolade'] },
+  { label: 'Vulling', items: ['Pistache', 'Donkere chocolade', 'Witte chocolade', 'Aardbei'] },
+  { label: 'Afwerking', items: ['Meringue botercrème', 'Chocolade botercrème'] },
+];
 ---
 
-<Layout title="Mini-collectie" description="Klein maar fijn! Cupcakes, tartelettes en kleine pavlova's. Op maat te maken met heerlijke smaken zoals lavendel, rozentoets of koffielikeur." bodyClass="collection-page">
+<Layout title="Mini-collectie" description="Klein maar fijn! Cupcakes, tartelettes en kleine pavlova's. Cupcakes in vanille of chocolade met een vulling van pistache, chocolade of aardbei." bodyClass="collection-page">
   <Header />
 
   <main id="mini-main" class="collection">
@@ -46,7 +50,7 @@ const special = ['Lavendel', 'Rozentoets', 'Koffielikeur', 'Amandellikeur'];
       <div class="container">
         <header class="c-head">
           <span class="eyebrow animate-on-scroll">Wat ik maak</span>
-          <h2 class="section-title" data-split>Mini's voor elk feest</h2>
+          <h2 class="section-title" data-split>Mini's voor een groot feest</h2>
         </header>
         <div class="c-grid-3">
           {products.map((p, i) => <FeatureCard {...p} index={i} />)}
@@ -78,15 +82,15 @@ const special = ['Lavendel', 'Rozentoets', 'Koffielikeur', 'Amandellikeur'];
             <small>Denk gerust mee met opties</small>
           </div>
           <div class="c-price-body">
-            <h3>Smaakopties</h3>
-            <p class="mini-label">Zoet</p>
-            <div class="c-chips">
-              {sweet.map((s) => <span class="c-chip">{s}</span>)}
-            </div>
-            <p class="mini-label">Speciaal</p>
-            <div class="c-chips">
-              {special.map((s) => <span class="c-chip special">{s}</span>)}
-            </div>
+            <h3>Smaakopties cupcakes</h3>
+            {cupcakeOptions.map((g, i) => (
+              <>
+                <p class="mini-label">{g.label}</p>
+                <div class="c-chips">
+                  {g.items.map((s) => <span class:list={['c-chip', { special: i === 1 }]}>{s}</span>)}
+                </div>
+              </>
+            ))}
             <p class="mini-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> De prijs hangt af van de gebruikte producten — je krijgt de definitieve prijs na je aanvraag.</p>
             <a href="/aanvraag?product=mini-gebak" class="btn btn-primary btn-shine c-cta-wide" data-magnetic="0.15">
               Vraag je mini's aan <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
