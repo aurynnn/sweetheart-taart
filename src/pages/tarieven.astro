@@ -1,0 +1,463 @@
+---
+import SplitHeading from '../components/ui/SplitHeading.astro';
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import ContactCTA from '../components/ContactCTA.astro';
+import { CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, KOEKJE_PRICE, KOEKJES_QTY, formatEuroNl } from '../lib/catalog';
+import { SITE } from '../config/site';
+
+// Everything comes from the catalog, so this page, the order form and stored totals always match
+const priceRows = (layers: 1 | 2) => CAKE_SIZES.filter(s => s.layers === layers).map(s => ({
+  persons: s.persons,
+  prices: FLAVOR_CATEGORIES.map(c => formatEuroNl(s.base + c.surcharge * s.persons)),
+  perPerson: formatEuroNl(s.base / s.persons),
+  deposit: formatEuroNl(s.deposit),
+}));
+const tables = [
+  { id: 'een-laag', label: '1 laag', icon: 'fa-cake-candles', title: 'Eénlaagstaart', sub: '8 tot 20 personen', rows: priceRows(1) },
+  { id: 'twee-lagen', label: '2 lagen', icon: 'fa-layer-group', title: '2-laagstaart', sub: '16 tot 34 personen · per laag een andere smaak mag', rows: priceRows(2) },
+];
+const threeLayer = CAKE_SIZES.find(s => s.layers === 3)!;
+const flavorGroups = FLAVOR_CATEGORIES.map(c => ({ ...c, flavors: CAKE_FLAVORS.filter(f => f.category === c.id) }));
+const minPrice = CAKE_SIZES[0].base;
+
+// Data for the calculator script (sizes per layer count + category surcharges)
+const calc = {
+  sizes: CAKE_SIZES.map(s => ({ value: s.value, persons: s.persons, layers: s.layers, base: s.base, deposit: s.deposit })),
+  cats: FLAVOR_CATEGORIES.map(c => ({ id: c.id, name: c.name, surcharge: c.surcharge, example: CAKE_FLAVORS.find(f => f.category === c.id)?.label ?? '' })),
+};
+const personSteps = [...new Set(CAKE_SIZES.map(s => s.persons))];
+
+const others = [
+  { icon: 'fa-cookie-bite', title: 'Koekjes', price: `€${KOEKJE_PRICE}`, unit: 'per koekje', text: `Speltkoekjes, versierd naar wens. Vanaf ${KOEKJES_QTY.min} stuks.`, href: '/koekjescollectie' },
+  { icon: 'fa-ice-cream', title: 'Mini-gebak', price: '€9', unit: 'per 12 stuks', text: 'Cupcakes en mini cupcakes, volledig op maat.', href: '/mini-collectie' },
+  { icon: 'fa-wand-magic-sparkles', title: 'Extra decoratie', price: 'op maat', unit: 'vooraf afgesproken', text: 'Geboetseerde figuren, 3D-taarten of kunststof toppers.', href: '/aanvraag' },
+];
+
+const payment = [
+  { icon: 'fa-paper-plane', title: 'Vrijblijvende aanvraag', text: 'Je kiest je taart en ophaalmoment online. Je betaalt nog niets.' },
+  { icon: 'fa-circle-check', title: 'Bevestiging', text: 'Ik bekijk je aanvraag en bevestig ze per e-mail, met een betaallink voor het voorschot.' },
+  { icon: 'fa-credit-card', title: 'Voorschot binnen 3 dagen', text: 'Pas dan is je bestelling definitief. €50 tot 14 p. · €75 tot 26 p. · €100 vanaf 28 p.' },
+  { icon: 'fa-gift', title: 'Saldo bij het ophalen', text: 'Contant of met Payconiq, wanneer je je taart komt halen.' },
+];
+---
+
+<Layout title="Tarieven" description={`Prijzen van de feesttaarten van Sweetheart: vanaf €${minPrice} voor 8 personen. Bereken je prijs per formaat en smaak, met voorschot en betaalinfo.`} bodyClass="collection-page">
+  <Header />
+
+  <main id="tarieven-main" class="collection">
+    <section class="c-hero t-hero grain">
+      <div class="container relative z-10 text-center">
+        <span class="c-badge animate-on-load"><i class="fa-solid fa-tag" aria-hidden="true"></i> Tarieven</span>
+        <SplitHeading class="t-title" text="Eerlijke prijzen, met liefde gebakken" />
+        <p class="t-sub animate-on-load stagger-2">Eén duidelijke staffel: hoe groter de taart, hoe voordeliger per persoon. Eetbare print en thema-decoratie zitten altijd inbegrepen.</p>
+      </div>
+      <svg class="c-wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0,50 C300,90 520,10 780,35 C1040,60 1240,20 1440,45 L1440,80 L0,80 Z" fill="currentColor" />
+      </svg>
+    </section>
+
+    <!-- Calculator -->
+    <section id="berekenen" class="section c-section">
+      <div class="container">
+        <header class="c-head">
+          <span class="eyebrow animate-on-scroll">Prijs berekenen</span>
+          <h2 class="section-title" data-split>Wat kost mijn taart?</h2>
+        </header>
+
+        <div class="c-price-card calc animate-on-scroll" data-calc>
+          <div class="c-price calc-result" aria-live="polite">
+            <span class="c-price-label">Jouw taart</span>
+            <span class="c-price-amount">€<span data-out="price">{minPrice}</span></span>
+            <span class="c-price-unit" data-out="summary">8 personen · 1 laag</span>
+            <small><span data-out="pp">€ 11,00</span> per persoon · voorschot <span data-out="deposit">€ 50,00</span></small>
+          </div>
+
+          <div class="c-price-body calc-body">
+            <fieldset class="calc-field">
+              <legend>Aantal personen</legend>
+              <div class="stepper">
+                <button type="button" class="step-btn" data-step="-1" aria-label="Minder personen"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
+                <output class="stepper-value"><strong data-out="persons">8</strong> personen</output>
+                <button type="button" class="step-btn" data-step="1" aria-label="Meer personen"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+              </div>
+              <input type="range" class="calc-range" min="0" max={personSteps.length - 1} step="1" value="0" aria-label="Aantal personen" data-range />
+            </fieldset>
+
+            <fieldset class="calc-field">
+              <legend>Lagen</legend>
+              <div class="seg" role="radiogroup" aria-label="Lagen">
+                {[1, 2, 3].map(l => (
+                  <button type="button" class="seg-btn" role="radio" aria-checked={l === 1 ? 'true' : 'false'} data-layers={l}>
+                    <i class={`fa-solid ${l === 1 ? 'fa-cake-candles' : 'fa-layer-group'}`} aria-hidden="true"></i> {l} {l === 1 ? 'laag' : 'lagen'}
+                  </button>
+                ))}
+              </div>
+              <p class="calc-hint" data-out="layerHint">Tot 20 personen maak ik een eénlaagstaart.</p>
+            </fieldset>
+
+            <fieldset class="calc-field">
+              <legend>Smaak</legend>
+              <div class="seg seg-4" role="radiogroup" aria-label="Smaakcategorie">
+                {FLAVOR_CATEGORIES.map(c => (
+                  <button type="button" class="seg-btn" role="radio" aria-checked={c.id === 0 ? 'true' : 'false'} data-cat={c.id}>
+                    {c.name}<small>{c.surcharge ? `+ ${formatEuroNl(c.surcharge)} p.p.` : 'inbegrepen'}</small>
+                  </button>
+                ))}
+              </div>
+              <p class="calc-hint" data-out="catHint">Bv. Luxe Vanille</p>
+            </fieldset>
+
+            <a href="/aanvraag?product=feesttaart" class="btn btn-primary btn-shine c-cta-wide" data-out="cta" data-magnetic="0.15">
+              Vraag deze taart aan <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+            </a>
+            <p class="c-small">Indicatie · de definitieve prijs krijg je bij de bevestiging.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Price tables -->
+    <section id="prijzen" class="section c-section">
+      <div class="container">
+        <header class="c-head">
+          <span class="eyebrow animate-on-scroll">Overzicht</span>
+          <h2 class="section-title" data-split>Alle prijzen op een rij</h2>
+          <p class="c-lead animate-on-scroll">Het opstarten van de keuken en het handwerk kost voor elke taart bijna evenveel tijd. Daarom een staffelprijs. Bestellen kan per 2 personen; je kiest zelf naar welk formaat je afrondt.</p>
+        </header>
+
+        <div class="tabs animate-on-scroll" role="tablist" aria-label="Formaat">
+          <span class="tab-indicator" aria-hidden="true"></span>
+          {tables.map((t, i) => (
+            <button class="tab" role="tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-tab={t.id}>
+              <i class={`fa-solid ${t.icon}`} aria-hidden="true"></i><span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {tables.map((t, i) => (
+          <div class="price-panel" role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={i !== 0} data-panel={t.id}>
+            <p class="panel-sub"><strong>{t.title}</strong> · {t.sub}</p>
+            <div class="price-scroll">
+              <table class="price-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Personen</th>
+                    {FLAVOR_CATEGORIES.map(c => (<th scope="col">{c.name}<small>{c.surcharge ? `+ ${formatEuroNl(c.surcharge)} p.p.` : 'Luxe Vanille'}</small></th>))}
+                    <th scope="col">Voorschot</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.rows.map((r, j) => (
+                    <tr style={`--j:${j}`}>
+                      <th scope="row">{r.persons}<small>{r.perPerson} p.p.</small></th>
+                      {r.prices.map(p => (<td>{p}</td>))}
+                      <td class="dep">{r.deposit}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
+
+        <div class="three-layer animate-on-scroll">
+          <span class="three-icon"><i class="fa-solid fa-crown" aria-hidden="true"></i></span>
+          <div>
+            <h3>3-laagstaart voor {threeLayer.persons} personen</h3>
+            <p>Vanaf {formatEuroNl(threeLayer.base)}, stapeltoeslag inbegrepen · voorschot {formatEuroNl(threeLayer.deposit)}. Meer dan {threeLayer.persons} personen? <a href={`mailto:${SITE.email}`}>Mail me</a> voor een prijs op maat.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Flavour categories -->
+    <section id="smaakcategorieen" class="section c-section">
+      <div class="container">
+        <header class="c-head">
+          <span class="eyebrow animate-on-scroll">Smaken</span>
+          <h2 class="section-title" data-split>Wat bepaalt de toeslag?</h2>
+          <p class="c-lead animate-on-scroll">De luxe van de ingrediënten en de vulling. De toeslag geldt per persoon. Heeft je gestapelde taart per laag een andere smaak, dan bepaalt de duurste smaak de toeslag.</p>
+        </header>
+        <div class="cat-grid">
+          {flavorGroups.map((g, i) => (
+            <article class={`cat animate-on-scroll stagger-${i + 1}`} style={`--level:${i}`}>
+              <div class="cat-head">
+                <span class="cat-level" aria-hidden="true">{[0, 1, 2, 3].map(n => <i class:list={['fa-solid fa-star', { on: n <= i }]}></i>)}</span>
+                <h3>{g.name}</h3>
+                <span class="cat-price">{g.surcharge ? `+ ${formatEuroNl(g.surcharge)} p.p.` : 'inbegrepen'}</span>
+              </div>
+              <div class="c-chips">
+                {g.flavors.map(f => (<span class="c-chip">{f.label}</span>))}
+              </div>
+            </article>
+          ))}
+        </div>
+        <p class="c-small cat-more animate-on-scroll"><a href="/feestcollectie#smaken">Lees wat er in elke smaak zit <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></p>
+      </div>
+    </section>
+
+    <!-- Other products -->
+    <section id="andere" class="section c-section">
+      <div class="container">
+        <header class="c-head">
+          <span class="eyebrow animate-on-scroll">Meer lekkers</span>
+          <h2 class="section-title" data-split>Koekjes, mini-gebak & extra's</h2>
+        </header>
+        <div class="c-grid-3">
+          {others.map((o, i) => (
+            <a href={o.href} class={`other animate-on-scroll stagger-${i + 1}`} data-tilt="8">
+              <span class="other-icon"><i class={`fa-solid ${o.icon}`} aria-hidden="true"></i></span>
+              <h3>{o.title}</h3>
+              <p class="other-price"><strong>{o.price}</strong> {o.unit}</p>
+              <p>{o.text}</p>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Payment -->
+    <section id="betalen" class="section c-section">
+      <div class="container">
+        <header class="c-head">
+          <span class="eyebrow animate-on-scroll">Betalen</span>
+          <h2 class="section-title" data-split>Zo werkt het</h2>
+        </header>
+        <ol class="pay">
+          {payment.map((p, i) => (
+            <li class={`pay-step animate-on-scroll stagger-${i + 1}`}>
+              <span class="pay-icon"><i class={`fa-solid ${p.icon}`} aria-hidden="true"></i><b>{i + 1}</b></span>
+              <h3>{p.title}</h3>
+              <p>{p.text}</p>
+            </li>
+          ))}
+        </ol>
+        <div class="cancel animate-on-scroll">
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          <p>
+            <strong>Annuleren?</strong> Meer dan 7 dagen voor het ophalen betaal je het saldo niet en krijg je een waardebon ter waarde van je voorschot, 1 jaar geldig. Binnen 7 dagen is de volledige prijs verschuldigd.
+            {' '}<a href="/algemene-voorwaarden">Algemene voorwaarden</a>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <ContactCTA id="tarieven-contact" />
+  </main>
+
+  <Footer id="tarieven-footer" />
+</Layout>
+
+<script define:vars={{ calc, personSteps }}>
+  const root = document.querySelector('[data-calc]');
+  const out = (k) => root.querySelector(`[data-out="${k}"]`);
+  const euro = (n) => '€ ' + n.toFixed(2).replace('.', ',');
+  const range = root.querySelector('[data-range]');
+  const state = { idx: 0, layers: 1, cat: 0 };
+
+  // Which layer counts exist for a number of persons
+  const layersFor = (p) => calc.sizes.filter((s) => s.persons === p).map((s) => s.layers);
+
+  function render() {
+    const persons = personSteps[state.idx];
+    const options = layersFor(persons);
+    if (!options.includes(state.layers)) state.layers = options[0];
+    const size = calc.sizes.find((s) => s.persons === persons && s.layers === state.layers);
+    const cat = calc.cats.find((c) => c.id === state.cat);
+    const price = Math.round((size.base + cat.surcharge * persons) * 100) / 100;
+
+    out('price').textContent = Number.isInteger(price) ? String(price) : price.toFixed(2).replace('.', ',');
+    out('persons').textContent = persons;
+    out('summary').textContent = `${persons} personen · ${size.layers} ${size.layers === 1 ? 'laag' : 'lagen'}`;
+    out('pp').textContent = euro(price / persons);
+    out('deposit').textContent = euro(size.deposit);
+    out('catHint').textContent = `Bv. ${cat.example}`;
+    out('layerHint').textContent =
+      options.length > 1 ? 'Voor 16 tot 20 personen kies je zelf: één laag, of gestapeld (iets duurder door het extra werk).'
+      : size.layers === 1 ? 'Tot 20 personen maak ik een eénlaagstaart.'
+      : size.layers === 2 ? 'Vanaf 22 personen wordt het een 2-laagstaart; per laag mag een andere smaak.'
+      : 'Voor 36 personen wordt het een 3-laagstaart.';
+    out('cta').href = `/aanvraag?product=feesttaart&size=${encodeURIComponent(size.value)}`;
+
+    root.querySelectorAll('[data-layers]').forEach((b) => {
+      const l = Number(b.dataset.layers);
+      b.disabled = !options.includes(l);
+      b.setAttribute('aria-checked', String(l === state.layers));
+    });
+    root.querySelectorAll('[data-cat]').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.cat) === state.cat)));
+    range.value = String(state.idx);
+    range.style.setProperty('--fill', `${(state.idx / (personSteps.length - 1)) * 100}%`);
+    root.querySelector('[data-step="-1"]').disabled = state.idx === 0;
+    root.querySelector('[data-step="1"]').disabled = state.idx === personSteps.length - 1;
+
+    const amount = out('price').parentElement;
+    amount.classList.remove('bump');
+    void amount.offsetWidth;
+    amount.classList.add('bump');
+  }
+
+  root.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
+    state.idx = Math.min(personSteps.length - 1, Math.max(0, state.idx + Number(b.dataset.step)));
+    render();
+  }));
+  range.addEventListener('input', () => { state.idx = Number(range.value); render(); });
+  root.querySelectorAll('[data-layers]').forEach((b) => b.addEventListener('click', () => { state.layers = Number(b.dataset.layers); render(); }));
+  root.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => { state.cat = Number(b.dataset.cat); render(); }));
+  render();
+
+  // Tabs for the price tables (same pattern as the Tips page)
+  const tabs = Array.from(document.querySelectorAll('[role="tab"][data-tab]'));
+  const indicator = document.querySelector('.tab-indicator');
+  const move = (t) => { if (indicator) { indicator.style.width = `${t.offsetWidth}px`; indicator.style.transform = `translateX(${t.offsetLeft}px)`; } };
+  function select(id, focus = false) {
+    const tab = tabs.find((t) => t.dataset.tab === id);
+    if (!tab) return;
+    tabs.forEach((t) => { const on = t === tab; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+    document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== id; });
+    move(tab);
+    if (focus) tab.focus();
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab.dataset.tab));
+    tab.addEventListener('keydown', (e) => {
+      const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!dir) return;
+      e.preventDefault();
+      select(tabs[(i + dir + tabs.length) % tabs.length].dataset.tab, true);
+    });
+  });
+  select(tabs[0].dataset.tab);
+  window.addEventListener('resize', () => { const a = tabs.find((t) => t.getAttribute('aria-selected') === 'true'); if (a) move(a); });
+</script>
+
+<style>
+  .t-hero { position: relative; overflow: hidden; padding: 8.5rem 0 6rem; background: var(--hero-bg); }
+  .c-badge { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem; border-radius: 999px; background: rgba(255, 255, 255, 0.8); color: var(--color-primary-dark); font-weight: 700; font-size: 0.85rem; }
+  .t-title { font-family: var(--font-heading); font-weight: 900; font-size: clamp(2.6rem, 6.5vw, 4.6rem); line-height: 1.05; margin: 1rem auto; max-width: 52rem; }
+  .t-sub { max-width: 38rem; margin: 0 auto; font-size: 1.1rem; color: #3d272a; }
+  .c-wave { position: absolute; left: 0; bottom: -1px; width: 100%; height: 60px; color: var(--color-surface); }
+  .c-lead { max-width: 42rem; margin: 0.75rem auto 0; color: var(--color-text-muted); line-height: 1.7; }
+
+  /* Calculator */
+  .calc { max-width: 60rem; grid-template-columns: 0.85fr 1.15fr; overflow: clip; }
+  .calc-result { position: sticky; top: 0; }
+  .c-price-amount { font-variant-numeric: tabular-nums; }
+  :global(.bump) { animation: bump 450ms var(--ease-spring); }
+  @keyframes bump { 40% { transform: scale(1.08); } }
+  .calc-body { display: grid; gap: 1.4rem; }
+  .calc-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .calc-field legend { font-weight: 800; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted); margin-bottom: 0.6rem; }
+  .calc-hint { margin: 0.5rem 0 0; font-size: 0.84rem; color: var(--color-text-muted); line-height: 1.5; min-height: 2.5em; }
+
+  .stepper { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .stepper-value { font-size: 1rem; color: var(--color-text-muted); }
+  .stepper-value strong { font-family: var(--font-heading); font-size: 2.4rem; color: var(--color-text); margin-right: 0.25rem; font-variant-numeric: tabular-nums; }
+  .step-btn { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid var(--color-border-light); background: var(--color-secondary); color: var(--color-primary-dark); cursor: pointer; transition: transform 300ms var(--ease-spring), background 200ms; }
+  .step-btn:hover:not(:disabled) { transform: scale(1.08); background: #FBD9DE; }
+  .step-btn:disabled { opacity: 0.35; cursor: default; }
+
+  .calc-range { --fill: 0%; width: 100%; margin-top: 0.75rem; appearance: none; height: 0.45rem; border-radius: 999px; background: linear-gradient(90deg, #E8788A var(--fill), var(--color-secondary) var(--fill)); cursor: pointer; }
+  .calc-range::-webkit-slider-thumb { appearance: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: #fff; border: 3px solid #E8788A; box-shadow: 0 6px 14px -6px rgba(212, 90, 106, 0.9); }
+  .calc-range::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; border: 3px solid #E8788A; }
+
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; padding: 0.3rem; border-radius: 1rem; background: var(--color-secondary); }
+  .seg-4 { grid-template-columns: repeat(4, 1fr); }
+  .seg-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0.6rem 0.4rem; border: 0; border-radius: 0.75rem; background: transparent; font: inherit; font-weight: 700; font-size: 0.88rem; color: var(--color-text-muted); cursor: pointer; transition: background 250ms, color 250ms, transform 300ms var(--ease-spring); }
+  .seg-btn small { font-size: 0.72rem; font-weight: 600; opacity: 0.8; }
+  .seg-btn i { font-size: 0.85rem; }
+  .seg:not(.seg-4) .seg-btn { flex-direction: row; gap: 0.4rem; }
+  .seg-btn[aria-checked='true'] { background: linear-gradient(135deg, #F2A0AA, #E8788A); color: #fff; box-shadow: 0 8px 18px -10px rgba(212, 90, 106, 0.9); }
+  .seg-btn:hover:not(:disabled):not([aria-checked='true']) { background: #fff; color: var(--color-primary-dark); }
+  .seg-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* Price tables */
+  .price-panel { max-width: 56rem; margin: 0 auto; }
+  .panel-sub { text-align: center; color: var(--color-text-muted); margin: 0 0 1rem; }
+  .price-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 1.1rem; border: 1px solid var(--color-border-light); background: #fff; box-shadow: var(--shadow-md); }
+  .price-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+  .price-table th, .price-table td { padding: 0.7rem 0.9rem; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--color-border-light); }
+  .price-table thead th { background: var(--color-secondary); color: var(--color-primary-dark); font-size: 0.8rem; font-weight: 800; vertical-align: bottom; }
+  .price-table thead th small { display: block; font-weight: 500; color: var(--color-text-muted); }
+  .price-table th:first-child { text-align: left; position: sticky; left: 0; background: #fff; z-index: 1; }
+  .price-table tbody th small { display: block; font-size: 0.72rem; font-weight: 500; color: var(--color-text-muted); }
+  .price-table thead th:first-child { background: var(--color-secondary); }
+  .price-table tbody tr { animation: rowIn 500ms var(--ease-out-expo) both; animation-delay: calc(var(--j) * 40ms); transition: background 200ms; }
+  @media (hover: hover) { .price-table tbody tr:hover td, .price-table tbody tr:hover th { background: #FFF6F7; } }
+  @keyframes rowIn { from { opacity: 0; transform: translateY(8px); } }
+  .price-table tbody tr:last-child th, .price-table tbody tr:last-child td { border-bottom: 0; }
+  .price-table td.dep { color: var(--color-text-muted); }
+
+  .three-layer { display: flex; gap: 1.1rem; align-items: center; max-width: 56rem; margin: 1.75rem auto 0; padding: 1.25rem 1.5rem; border-radius: 1.25rem; background: #fff; border: 1px dashed #F2A0AA; }
+  .three-icon { width: 3rem; height: 3rem; border-radius: 1rem; display: grid; place-items: center; flex-shrink: 0; background: linear-gradient(135deg, #FFE7A8, #F7C95B); color: #8A5A00; font-size: 1.2rem; }
+  .three-layer h3 { font-family: var(--font-body); font-weight: 800; font-size: 1rem; margin: 0; }
+  .three-layer p { margin: 0.2rem 0 0; color: var(--color-text-muted); font-size: 0.92rem; line-height: 1.6; }
+  .three-layer a, .cancel a, .cat-more a { color: var(--color-primary-dark); font-weight: 700; }
+
+  /* Flavour categories */
+  .cat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; max-width: 60rem; margin: 0 auto; }
+  .cat { padding: 1.5rem 1.6rem; border-radius: 1.25rem; background: #fff; border: 1px solid var(--color-border-light); box-shadow: var(--shadow-md); transition: transform 300ms var(--ease-spring), box-shadow 300ms; }
+  @media (hover: hover) { .cat:hover { transform: translateY(-3px); box-shadow: 0 20px 40px -24px rgba(212, 90, 106, 0.6); } }
+  .cat-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.2rem 1rem; margin-bottom: 1rem; }
+  .cat-level { grid-column: 1 / -1; font-size: 0.7rem; letter-spacing: 0.15em; }
+  .cat-level i { color: var(--color-border-light); }
+  .cat-level i.on { color: #F7C95B; }
+  .cat h3 { font-family: var(--font-heading); font-size: 1.6rem; margin: 0; }
+  .cat-price { font-size: 0.8rem; font-weight: 800; color: var(--color-primary-dark); background: var(--color-secondary); padding: 0.25rem 0.7rem; border-radius: 999px; white-space: nowrap; }
+  .cat .c-chip { font-size: 0.82rem; }
+  .cat-more { margin-top: 1.5rem; font-size: 0.95rem; }
+
+  /* Other products */
+  .other { display: block; padding: 1.75rem 1.5rem; border-radius: 1.25rem; text-align: center; background: #fff; border: 1px solid var(--color-border-light); box-shadow: var(--shadow-md); color: inherit; text-decoration: none; transition: border-color 200ms; }
+  .other:hover { border-color: #F2A0AA; }
+  .other-icon { width: 3.5rem; height: 3.5rem; margin: 0 auto 0.9rem; border-radius: 1.1rem; display: grid; place-items: center; background: linear-gradient(135deg, #F2A0AA, #E8788A); color: #fff; font-size: 1.35rem; box-shadow: 0 12px 24px -12px rgba(212, 90, 106, 0.8); transition: transform 600ms var(--ease-spring); }
+  @media (hover: hover) { .other:hover .other-icon { transform: rotate(-10deg) scale(1.1); } }
+  .other h3 { font-family: var(--font-heading); font-size: 1.7rem; margin: 0; }
+  .other-price { margin: 0.2rem 0 0.6rem; color: var(--color-text-muted); }
+  .other-price strong { font-family: var(--font-heading); font-size: 1.6rem; color: var(--color-primary-dark); }
+  .other p:last-child { margin: 0; font-size: 0.9rem; color: var(--color-text-muted); line-height: 1.55; }
+
+  /* Payment timeline */
+  .pay { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; max-width: 64rem; position: relative; }
+  .pay::before { content: ''; position: absolute; top: 1.75rem; left: 12%; right: 12%; height: 2px; background: repeating-linear-gradient(90deg, #F2A0AA 0 8px, transparent 8px 16px); }
+  .pay-step { position: relative; text-align: center; padding: 0 0.5rem; }
+  .pay-icon { position: relative; width: 3.5rem; height: 3.5rem; margin: 0 auto 0.9rem; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid #F2A0AA; color: var(--color-primary-dark); font-size: 1.2rem; box-shadow: var(--shadow-md); }
+  .pay-icon b { position: absolute; top: -0.35rem; right: -0.35rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center; background: var(--color-primary); color: #fff; font-size: 0.72rem; }
+  .pay-step h3 { font-family: var(--font-body); font-weight: 800; font-size: 1rem; margin: 0; }
+  .pay-step p { margin: 0.35rem 0 0; font-size: 0.88rem; color: var(--color-text-muted); line-height: 1.55; }
+  .cancel { display: flex; gap: 0.9rem; align-items: flex-start; max-width: 52rem; margin: 2.5rem auto 0; padding: 1.1rem 1.4rem; border-radius: 1.1rem; background: #FFF7E8; color: #7A5A1D; }
+  .cancel i { margin-top: 0.25rem; }
+  .cancel p { margin: 0; font-size: 0.92rem; line-height: 1.65; }
+
+  @media (max-width: 900px) {
+    .calc { grid-template-columns: 1fr; max-width: 34rem; }
+    /* Price stays in view while you change the options */
+    .calc-result { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 1rem; text-align: left; padding: 0.9rem 1.25rem; }
+    .calc-result .c-price-label { display: none; }
+    .calc-result .c-price-amount { grid-row: span 2; font-size: 2.9rem; }
+    .calc-result small { margin: 0; font-size: 0.78rem; }
+    .cat-grid { grid-template-columns: 1fr; }
+    .pay { grid-template-columns: 1fr 1fr; row-gap: 2rem; }
+    .pay::before { display: none; }
+  }
+  @media (max-width: 480px) {
+    .t-hero { padding: 6.5rem 0 4.5rem; }
+    .tabs { width: 100%; }
+    .tab { flex: 1; justify-content: center; }
+    .seg-4 { grid-template-columns: 1fr 1fr; }
+    .seg-btn { font-size: 0.82rem; padding: 0.6rem 0.25rem; }
+    .calc-body { padding: 1.5rem 1.1rem; }
+    .calc-result { padding-right: 4.25rem; } /* room for the floating menu button */
+    .price-table { font-size: 0.85rem; }
+    .price-table th, .price-table td { padding: 0.55rem 0.65rem; }
+    .cat { padding: 1.2rem 1.1rem; }
+    .pay { grid-template-columns: 1fr; }
+    .pay-step { display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; text-align: left; align-items: center; }
+    .pay-icon { grid-row: span 2; margin: 0; }
+    .pay-step p { margin-top: 0.1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .price-table tbody tr, :global(.bump) { animation: none; }
+  }
+</style>

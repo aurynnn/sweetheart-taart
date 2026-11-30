@@ -116,7 +116,13 @@
 
     // Deep link from a collection page: /aanvraag?product=koekjes
     const wanted = new URLSearchParams(location.search).get('product') as ProductId | null;
-    if (wanted && PRODUCTS.some((p) => p.id === wanted) && items.length === 0) openEditor(wanted);
+    if (wanted && PRODUCTS.some((p) => p.id === wanted) && items.length === 0) {
+      // /aanvraag?product=feesttaart&size=18-2lagen (from the price calculator on /tarieven)
+      const size = new URLSearchParams(location.search).get('size');
+      openEditor(wanted).then(() => {
+        if (editor && wanted === 'feesttaart' && size && CAKE_SIZES.some((s) => s.value === size)) editor.persons = size;
+      });
+    }
     draftLoaded = true;
   });
 

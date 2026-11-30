@@ -15,6 +15,11 @@
 .c-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.75rem; }
 .c-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; }
 
+/* Pill tabs with a sliding indicator (Tips, Tarieven) */
+.tabs { position: relative; display: flex; gap: 0.25rem; width: fit-content; max-width: 100%; margin: 0 auto 2.5rem; padding: 0.35rem; border-radius: 999px; background: var(--color-secondary); overflow-x: auto; }
+.tab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.8rem 1.4rem; border: 0; border-radius: 999px; background: none; font: inherit; font-weight: 700; color: var(--color-text-muted); cursor: pointer; white-space: nowrap; transition: color 300ms ease; }
+.tab[aria-selected='true'] { color: #fff; }
+.tab-indicator { position: absolute; top: 0.35rem; bottom: 0.35rem; left: 0; border-radius: 999px; background: linear-gradient(135deg, #F2A0AA, #E8788A); box-shadow: 0 8px 20px -8px rgba(212, 90, 106, 0.8); transition: transform 500ms var(--ease-spring), width 500ms var(--ease-spring); }
 
 .c-price-card {
   display: grid; grid-template-columns: 0.8fr 1.2fr; max-width: 56rem; margin: 0 auto;

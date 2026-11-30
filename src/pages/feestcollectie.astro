@@ -8,7 +8,6 @@ import CollectionHero from '../components/collection/CollectionHero.astro';
 import feestcollectieMedia from '../data/feestcollectie-media.json';
 import { listMedia, randomHeroPhotos, type MediaItem } from '../lib/r2';
 import { CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, formatEuroNl } from '../lib/catalog';
-import { SITE } from '../config/site';
 
 // Live from R2 (cached), with the checked-in list as fallback when R2 is unreachable
 const galleryImages = await listMedia('feestcollectie', feestcollectieMedia as MediaItem[]);
@@ -35,22 +34,11 @@ const knowHow = [
   'Kan sporen van gluten, noten en zuivel bevatten',
 ];
 
-// Price tables straight from the catalog, so page, form and stored totals always match
-const priceRows = (layers: 1 | 2) => CAKE_SIZES.filter(s => s.layers === layers).map(s => ({
-  persons: s.persons,
-  prices: FLAVOR_CATEGORIES.map(c => formatEuroNl(s.base + c.surcharge * s.persons)),
-  deposit: formatEuroNl(s.deposit),
-}));
-const priceTables = [
-  { title: 'Eénlaagstaart', sub: '8 tot 20 personen', rows: priceRows(1) },
-  { title: '2-laagstaart', sub: '16 tot 34 personen', rows: priceRows(2) },
-];
-const threeLayer = CAKE_SIZES.find(s => s.layers === 3)!;
 const flavorGroups = FLAVOR_CATEGORIES.map(c => ({ ...c, flavors: CAKE_FLAVORS.filter(f => f.category === c.id) }));
 const minPrice = CAKE_SIZES[0].base;
 ---
 
-<Layout title="Feestcollectie" description="Feesttaarten op maat vanaf 8 personen (€88): vullingen met verse room en mascarpone, Swiss Meringue botercrème, volledig in jouw thema. Smaken en tarieven." bodyClass="collection-page">
+<Layout title="Feestcollectie" description="Feesttaarten op maat vanaf 8 personen (€88): vullingen met verse room en mascarpone, Swiss Meringue botercrème, volledig in jouw thema. Alle smaken op een rij." bodyClass="collection-page">
   <Header />
 
   <main id="feestcollectie-main" class="collection">
@@ -124,38 +112,17 @@ const minPrice = CAKE_SIZES[0].base;
       </div>
     </section>
 
-    <!-- Prijzen -->
+    <!-- Tarieven teaser -->
     <section id="prijzen" class="section c-section">
       <div class="container">
-        <header class="c-head">
-          <span class="eyebrow animate-on-scroll">Prijzen</span>
-          <h2 class="section-title" data-split>Tarieven</h2>
-          <p class="c-lead animate-on-scroll">Het opstarten van de keuken en het handwerk kost voor elke taart bijna evenveel tijd. Daarom een eerlijke staffelprijs: hoe groter de taart, hoe voordeliger per persoon.</p>
-        </header>
-        {priceTables.map(t => (
-          <div class="price-table-wrap animate-on-scroll">
-            <h3>{t.title} <small>{t.sub}</small></h3>
-            <div class="price-scroll">
-              <table class="price-table">
-                <thead>
-                  <tr><th scope="col">Personen</th>{FLAVOR_CATEGORIES.map(c => (<th scope="col">{c.name}<small>{c.surcharge ? `+ ${formatEuroNl(c.surcharge)} p.p.` : 'Luxe Vanille'}</small></th>))}<th scope="col">Voorschot</th></tr>
-                </thead>
-                <tbody>
-                  {t.rows.map(r => (<tr><th scope="row">{r.persons}</th>{r.prices.map(p => (<td>{p}</td>))}<td class="dep">{r.deposit}</td></tr>))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))}
-        <p class="price-note animate-on-scroll">
-          <strong>3-laagstaart voor {threeLayer.persons} personen:</strong> vanaf {formatEuroNl(threeLayer.base)} (inclusief stapeltoeslag), voorschot {formatEuroNl(threeLayer.deposit)}. Meer dan {threeLayer.persons} personen? <a href={`mailto:${SITE.email}`}>Mail me</a> voor een prijs op maat.
-        </p>
-        <p class="price-note animate-on-scroll">
-          Van 16 tot 20 personen kies je zelf tussen één of twee lagen; een gestapelde taart kost iets meer omdat het stapelen extra werk is. Bij een gestapelde taart mag elke laag een andere smaak hebben: de duurste gekozen smaak bepaalt de toeslag voor alle personen. Bestellen kan per 2 personen, je kiest zelf naar welk formaat je afrondt.
-        </p>
-        <p class="price-note animate-on-scroll">
-          Je bestelling is definitief zodra het voorschot betaald is via de betaallink die je van mij krijgt (binnen 3 dagen). Het saldo betaal je bij het afhalen, contant of met Payconiq. Geboetseerde figuren, 3D-taarten of kunststof caketoppers kunnen mits vooraf afgesproken meerprijs.
-        </p>
+        <a href="/tarieven" class="price-teaser animate-on-scroll" data-tilt="3">
+          <span class="pt-amount"><small>vanaf</small>€{minPrice}</span>
+          <span class="pt-body">
+            <strong>Tarieven & prijscalculator</strong>
+            <span>Bereken in een paar klikken wat jouw taart kost: per formaat, aantal lagen en smaak, met voorschot.</span>
+          </span>
+          <span class="pt-go" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></span>
+        </a>
       </div>
     </section>
 
@@ -238,20 +205,15 @@ const minPrice = CAKE_SIZES[0].base;
   .flavor-card strong { font-size: 0.95rem; }
   .flavor-card p { margin: 0.1rem 0 0; font-size: 0.86rem; line-height: 1.55; color: var(--color-text-muted); }
 
-  .price-table-wrap { margin: 0 auto 2rem; max-width: 56rem; }
-  .price-table-wrap h3 { font-family: var(--font-heading); font-size: 1.7rem; margin: 0 0 0.6rem; }
-  .price-table-wrap h3 small { font-family: var(--font-body); font-size: 0.85rem; color: var(--color-text-muted); font-weight: 600; margin-left: 0.4rem; }
-  .price-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 1.1rem; border: 1px solid var(--color-border-light); background: #fff; box-shadow: var(--shadow-md); }
-  .price-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
-  .price-table th, .price-table td { padding: 0.65rem 0.9rem; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--color-border-light); }
-  .price-table thead th { background: var(--color-secondary); color: var(--color-primary-dark); font-size: 0.8rem; font-weight: 800; vertical-align: bottom; }
-  .price-table thead th small { display: block; font-weight: 500; color: var(--color-text-muted); }
-  .price-table th:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
-  .price-table thead th:first-child { background: var(--color-secondary); }
-  .price-table tbody tr:last-child th, .price-table tbody tr:last-child td { border-bottom: 0; }
-  .price-table td.dep { color: var(--color-text-muted); }
-  .price-note a { color: var(--color-primary-dark); font-weight: 700; }
-  .price-note { max-width: 56rem; margin: 0 auto 1rem; color: var(--color-text-muted); line-height: 1.7; font-size: 0.95rem; }
+  .price-teaser { display: flex; align-items: center; gap: 1.5rem; max-width: 52rem; margin: 0 auto; padding: 1.25rem 1.5rem 1.25rem 1.25rem; border-radius: 1.5rem; background: #fff; border: 1px solid var(--color-border-light); box-shadow: 0 30px 60px -36px rgba(212, 90, 106, 0.55); color: inherit; text-decoration: none; transition: border-color 200ms; }
+  .price-teaser:hover { border-color: #F2A0AA; }
+  .pt-amount { display: grid; place-items: center; align-content: center; gap: 0.4rem; flex-shrink: 0; width: 7rem; height: 7rem; border-radius: 1.2rem; color: #fff; font-family: var(--font-heading); font-size: 2.4rem; font-weight: 700; line-height: 1; background: radial-gradient(80% 80% at 20% 10%, #F2A0AA, transparent 70%), linear-gradient(160deg, #E8788A, #D45A6A); }
+  .pt-amount small { font-family: var(--font-body); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; opacity: 0.85; }
+  .pt-body { display: grid; gap: 0.3rem; flex: 1; }
+  .pt-body strong { font-family: var(--font-heading); font-size: 1.8rem; line-height: 1.1; }
+  .pt-body span { color: var(--color-text-muted); font-size: 0.95rem; line-height: 1.55; }
+  .pt-go { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--color-secondary); color: var(--color-primary-dark); transition: transform 400ms var(--ease-spring), background 200ms; }
+  @media (hover: hover) { .price-teaser:hover .pt-go { transform: translateX(4px); background: #FBD9DE; } }
 
   .order-intro { color: var(--color-text-muted); margin: 0 0 1.25rem; }
 
@@ -266,7 +228,9 @@ const minPrice = CAKE_SIZES[0].base;
     .layer { padding: 1rem 1.1rem; }
     .flavor-card { padding: 1.2rem 1.1rem; }
     .flavor-card h3 { font-size: 1.35rem; }
-    .price-table { font-size: 0.85rem; }
-    .price-table th, .price-table td { padding: 0.55rem 0.65rem; }
+    .price-teaser { flex-wrap: wrap; gap: 1rem; padding: 1.1rem; }
+    .pt-amount { width: 5.5rem; height: 5.5rem; font-size: 1.9rem; }
+    .pt-body { flex-basis: calc(100% - 7rem); }
+    .pt-go { display: none; }
   }
 </style>

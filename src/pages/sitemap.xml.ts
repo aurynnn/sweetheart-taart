@@ -2,7 +2,7 @@
 import type { APIRoute } from 'astro';
 import { SITE } from '../config/site';
 
-const PAGES = ['/', '/feestcollectie', '/koekjescollectie', '/mini-collectie', '/aanvraag', '/volgende-taart', '/tips', '/privacy', '/algemene-voorwaarden'];
+const PAGES = ['/', '/feestcollectie', '/koekjescollectie', '/mini-collectie', '/tarieven', '/aanvraag', '/volgende-taart', '/tips', '/privacy', '/algemene-voorwaarden'];
 
 export const GET: APIRoute = () => {
   const urls = PAGES.map((p) => `  <url><loc>${SITE.url}${p === '/' ? '/' : p}</loc></url>`).join('\n');
