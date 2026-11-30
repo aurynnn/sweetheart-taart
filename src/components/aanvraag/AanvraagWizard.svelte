@@ -32,6 +32,10 @@
     editor.persons = (options.find(o => o.layers === cur.layers) ?? options[0]).value;
   }
   const surchargeLabel = (surcharge: number) => `+${formatEuro(surcharge)}`;
+  const flavorOptionLabel = (o: (typeof CAKE_FLAVORS)[number]) => {
+    const extra = FLAVOR_CATEGORIES[o.category].surcharge;
+    return extra ? `${o.label}  (${surchargeLabel(extra)} p.p.)` : o.label;
+  };
   const STEPS = [
     { id: 'producten', label: 'Producten', icon: 'fa-cake-candles' },
     { id: 'ophalen', label: 'Ophalen', icon: 'fa-calendar-day' },
@@ -195,7 +199,7 @@
 
   // ── Product editor ────────────────────────────────────────────────────
   function blankItem(product: ProductId): AanvraagItem {
-    if (product === 'feesttaart') return { product, event: '', persons: '', flavor: '', topper: '', allergies: '', message: '' };
+    if (product === 'feesttaart') return { product, event: '', persons: CAKE_SIZES[0].value, flavor: '', topper: '', allergies: '', message: '' };
     if (product === 'koekjes') return { product, quantity: KOEKJES_QTY.min, flavor: '', allergies: '', message: '' };
     return { product, miniType: 'cupcakes', quantity: MINI_TYPES[0].min, flavor: '', allergies: '', message: '' };
   }
@@ -228,6 +232,11 @@
     if (editingIndex === null) items = [...items, clean];
     else items = items.map((it, i) => (i === editingIndex ? clean : it));
     closeEditor();
+    // The form gets much shorter: bring the visitor back to its top (below the fixed header)
+    tick().then(() => {
+      const top = document.getElementById('aanvraag-form') ?? root;
+      window.scrollTo({ top: top.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
+    });
   }
 
   function removeItem(index: number) {
@@ -468,8 +477,6 @@
                         {:else}
                           <span class="size-price">{currentSize.hint} · <strong>{formatEuro(currentSize.base)}</strong></span>
                         {/if}
-                      {:else}
-                        <span class="size-price">Tik op + om te kiezen · vanaf <strong>{formatEuro(CAKE_SIZES[0].base)}</strong></span>
                       {/if}
                     </div>
                     <p class="hint">Bestellen kan per 2 personen: kies zelf naar welk formaat je afrondt. Van 16 tot 20 personen kies je tussen één of twee lagen; een gestapelde taart kost iets meer door het extra werk. Meer dan {MAX_FORM_PERSONS} personen? <a href="mailto:{SITE.email}?subject=Aanvraag%20taart%20voor%20meer%20dan%20{MAX_FORM_PERSONS}%20personen">Mail me gerust</a>, dan maak ik een prijs op maat.</p>
@@ -483,7 +490,6 @@
                         <button type="button" class="chip" class:is-on={editor.topper === o.value} aria-pressed={editor.topper === o.value} onclick={() => (editor!.topper = o.value)}>{o.label}{#if o.hint}<small> · {o.hint}</small>{/if}</button>
                       {/each}
                     </div>
-                    <p class="hint">Elke taart wordt volledig in jouw thema gedecoreerd, inclusief eetbare print. Figuren, 3D-taarten en kunststof toppers kosten extra, altijd vooraf afgesproken.</p>
                   </fieldset>
                 {/if}
 
@@ -528,24 +534,24 @@
                       {#each layerValues() as value, i}
                         <label class="layer-select">
                           <span>{LAYER_LABELS[layerCount]?.[i] ?? `Laag ${i + 1}`}</span>
-                          <select value={value} onchange={(e) => setLayerFlavor(i, (e.currentTarget as HTMLSelectElement).value)}>
+                          <select class="select" value={value} onchange={(e) => setLayerFlavor(i, (e.currentTarget as HTMLSelectElement).value)}>
                             <option value="">Geen voorkeur</option>
-                            {#each CAKE_FLAVORS as o}<option value={o.value}>{o.label}{FLAVOR_CATEGORIES[o.category].surcharge ? ` (${surchargeLabel(FLAVOR_CATEGORIES[o.category].surcharge)} p.p.)` : ''}</option>{/each}
+                            {#each CAKE_FLAVORS as o}<option value={o.value}>{flavorOptionLabel(o)}</option>{/each}
                           </select>
                         </label>
                       {/each}
                       <p class="hint">De meerprijs volgt de duurste gekozen smaak{flavorCategory(editor.flavor).surcharge ? `: ${surchargeLabel(flavorCategory(editor.flavor).surcharge)} per persoon` : ''}.</p>
                     </div>
                   {:else}
-                  <div class="chips">
-                    {#each CAKE_FLAVORS as o}
-                      {@const extra = FLAVOR_CATEGORIES[o.category].surcharge}
-                      <button type="button" class="chip" class:is-on={editor.flavor === o.value} aria-pressed={editor.flavor === o.value} title={o.description} onclick={() => (editor!.flavor = editor!.flavor === o.value ? '' : o.value)}>
-                        {o.label}{#if extra}<span class="extra" aria-label={`${surchargeLabel(extra)} per persoon`}>{surchargeLabel(extra)}</span>{/if}
-                      </button>
-                    {/each}
+                  <div class="flavor-select">
+                    <select class="select" aria-label="Smaak" value={editor.flavor} onchange={(e) => (editor!.flavor = (e.currentTarget as HTMLSelectElement).value)}>
+                      <option value="">Geen voorkeur, ik laat me adviseren</option>
+                      {#each CAKE_FLAVORS as o}<option value={o.value}>{flavorOptionLabel(o)}</option>{/each}
+                    </select>
+                    {#if flavorCategory(editor.flavor).surcharge}
+                      <span class="extra" transition:fade={{ duration: 150 }}>{surchargeLabel(flavorCategory(editor.flavor).surcharge)} p.p.</span>
+                    {/if}
                   </div>
-                  {#if FLAVOR_CATEGORIES.some(c => c.surcharge)}<p class="hint">Het roze labeltje is de meerprijs per persoon.</p>{/if}
                   {#if cakeFlavor(editor.flavor)}
                     <p class="hint flavor-desc" transition:slide>{cakeFlavor(editor.flavor)?.description}</p>
                   {:else}
@@ -556,13 +562,9 @@
                 {:else}
                 <fieldset class="field">
                   <legend>Smaak</legend>
-                  <div class="chips">
-                    {#each FLAVORS as o}
-                      <button type="button" class="chip" class:is-on={editor.flavor === o.value} aria-pressed={editor.flavor === o.value} onclick={() => (editor!.flavor = o.value)}>
-                        {o.label}{#if o.hint}<small> · {o.hint}</small>{/if}
-                      </button>
-                    {/each}
-                  </div>
+                  <select class="select" aria-label="Smaak" value={editor.flavor} onchange={(e) => (editor!.flavor = (e.currentTarget as HTMLSelectElement).value)}>
+                    {#each FLAVORS as o}<option value={o.value}>{o.label}{o.hint ? ` (${o.hint.toLowerCase()})` : ''}</option>{/each}
+                  </select>
                 </fieldset>
                 {/if}
 
@@ -858,15 +860,17 @@
   .size-price { font-size: 0.875rem; color: var(--muted); }
   .size-price strong { color: var(--pink-dark); font-weight: 800; }
   .layer-chips .chip small { font-weight: 600; }
-  .chip .extra { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--blush); color: var(--pink-dark); font-size: 0.7rem; font-weight: 800; vertical-align: 0.08em; transition: background 250ms, color 250ms; }
-  .chip.is-on .extra { background: rgba(255, 255, 255, 0.25); color: white; }
   .hint { display: block; margin: 0.5rem 0 0; font-size: 0.8rem; line-height: 1.5; color: var(--muted); }
   .flavor-desc { padding: 0.6rem 0.8rem; border-radius: 0.8rem; background: var(--blush); color: var(--ink); }
   .layer-mode { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.75rem; }
   .layer-selects { display: grid; gap: 0.6rem; }
   .layer-select { display: grid; gap: 0.25rem; font-size: 0.8rem; font-weight: 800; }
-  .layer-select select { font: inherit; font-size: 1rem; font-weight: 500; padding: 0.7rem 0.85rem; border-radius: 0.9rem; border: 1.5px solid var(--line); background: white; color: var(--ink); }
-  .layer-select select:focus { outline: none; border-color: var(--pink); box-shadow: 0 0 0 3px rgba(232,120,138,0.18); }
+  .select { width: 100%; max-width: 28rem; font: inherit; font-size: 1rem; font-weight: 500; padding: 0.75rem 2.5rem 0.75rem 0.95rem; border-radius: 0.9rem; border: 1.5px solid var(--line); color: var(--ink); cursor: pointer; appearance: none;
+    background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23E8788A' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 0.95rem center; }
+  .select:focus { outline: none; border-color: var(--pink); box-shadow: 0 0 0 3px rgba(232,120,138,0.18); }
+  .layer-select .select { max-width: none; }
+  .flavor-select { display: flex; align-items: center; gap: 0.6rem; }
+  .flavor-select .extra { flex-shrink: 0; padding: 0.3rem 0.65rem; border-radius: 999px; background: var(--blush); color: var(--pink-dark); font-size: 0.78rem; font-weight: 800; }
   .hint a { color: var(--pink-dark); font-weight: 700; }
   .deposit-note { margin: 0.75rem 0 0; font-size: 0.85rem; line-height: 1.55; color: var(--muted); }
   .deposit-note i { color: var(--pink); margin-right: 0.25rem; }
