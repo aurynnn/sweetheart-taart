@@ -34,6 +34,9 @@ const knowHow = [
   'Kan sporen van gluten, noten en zuivel bevatten',
 ];
 
+// Real photo per flavour: drop src/assets/smaken/<slug>.webp|jpg|png (see README there)
+const photoFiles = import.meta.glob<string>('../assets/smaken/*.{webp,jpg,jpeg,png}', { eager: true, import: 'default', query: '?url' });
+const flavorPhoto = (slug: string) => Object.entries(photoFiles).find(([path]) => path.split('/').pop()!.replace(/\.[a-z]+$/, '') === slug)?.[1];
 // One icon per flavour for the flavour showcase (emoji: Font Awesome has no fruit/chocolate icons)
 const FLAVOR_ICONS: Record<string, string> = {
   'luxe-vanille': '🍦', 'vanille-aardbei': '🍓', 'vanille-lemon-curd': '🍋', 'choco-cappuccino': '☕',
@@ -97,22 +100,27 @@ const minPrice = CAKE_SIZES[0].base;
       </div>
     </section>
 
-    <!-- Smaken -->
-    <section id="smaken" class="section c-section">
+    <!-- Smaken: endless band of flavours, right to left -->
+    <section id="smaken" class="section c-section smaken">
       <div class="container">
         <header class="c-head">
           <span class="eyebrow animate-on-scroll">Smaken</span>
           <h2 class="section-title" data-split>Kies je smaakcombinatie</h2>
           <p class="c-lead animate-on-scroll">{CAKE_FLAVORS.length} smaken om uit te kiezen. Bij een gestapelde taart mag elke laag een andere smaak hebben.</p>
         </header>
-        <ul class="flavors">
-          {CAKE_FLAVORS.map((f, i) => (
-            <li class="flavor animate-on-scroll" style={`--i:${i % 8}`} tabindex="0">
-              <span class="flavor-icon" aria-hidden="true">{FLAVOR_ICONS[f.value] ?? '🍰'}</span>
+      </div>
+      <div class="flavor-band animate-on-scroll" style={`--count:${CAKE_FLAVORS.length}`}>
+        <ul class="flavor-track">
+          {[0, 1].map(copy => CAKE_FLAVORS.map(f => (
+            <li class="flavor" aria-hidden={copy ? 'true' : undefined}>
+              <span class="flavor-photo">
+                {flavorPhoto(f.value)
+                  ? <img src={flavorPhoto(f.value)} alt={copy ? '' : f.label} width="600" height="600" loading="lazy" decoding="async" />
+                  : <span class="flavor-icon" aria-hidden="true">{FLAVOR_ICONS[f.value] ?? '🍰'}</span>}
+              </span>
               <strong>{f.label}</strong>
-              <span class="flavor-desc">{f.description}</span>
             </li>
-          ))}
+          )))}
         </ul>
       </div>
     </section>
@@ -188,30 +196,34 @@ const minPrice = CAKE_SIZES[0].base;
   .layer p { margin: 0.2rem 0 0; color: var(--color-text-muted); font-size: 0.92rem; line-height: 1.6; }
   .c-lead { max-width: 42rem; margin: 0.75rem auto 0; color: var(--color-text-muted); line-height: 1.7; }
 
-  .flavors { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; max-width: 64rem; }
-  .flavor {
-    position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem;
-    min-height: 10.5rem; padding: 1.25rem 0.9rem; border-radius: 1.25rem; text-align: center; cursor: default; outline: none;
-    background: #fff; border: 1px solid var(--color-border-light); box-shadow: var(--shadow-md);
-    transition: transform 300ms var(--ease-spring), box-shadow 300ms, border-color 200ms;
+  /* Flavour band: two copies of the list slide left forever; pauses on hover */
+  .smaken { overflow: hidden; }
+  .flavor-band {
+    --speed: calc(var(--count) * 3.2s);
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   }
-  .flavor-icon {
-    width: 4rem; height: 4rem; border-radius: 1.3rem; display: grid; place-items: center; font-size: 2rem; line-height: 1;
-    background: linear-gradient(135deg, #FDEEF0, #FBD9DE); transition: transform 600ms var(--ease-spring);
+  .flavor-track { list-style: none; margin: 0; padding: 1rem 0 1.5rem; display: flex; gap: 1.5rem; width: max-content; animation: flavorSlide var(--speed) linear infinite; }
+  .flavor-band:hover .flavor-track { animation-play-state: paused; }
+  @keyframes flavorSlide { to { transform: translateX(calc(-50% - 0.75rem)); } }
+  .flavor { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; width: 13rem; text-align: center; }
+  .flavor-photo {
+    position: relative; display: grid; place-items: center; width: 13rem; aspect-ratio: 1; border-radius: 1.6rem; overflow: hidden;
+    background: linear-gradient(135deg, #FDEEF0, #FBD9DE); border: 4px solid #fff; box-shadow: 0 24px 44px -26px rgba(212, 90, 106, 0.7);
+    transition: transform 500ms var(--ease-spring);
   }
-  .flavor strong { font-size: 0.95rem; line-height: 1.3; }
-  /* Description slides over the tile on hover / tap (focus) */
-  .flavor-desc {
-    position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; font-size: 0.85rem; line-height: 1.5; color: #fff;
-    background: radial-gradient(80% 80% at 20% 10%, #F2A0AA, transparent 70%), linear-gradient(160deg, #E8788A, #D45A6A);
-    opacity: 0; transform: translateY(12px); transition: opacity 300ms ease, transform 400ms var(--ease-out-expo); pointer-events: none;
-  }
-  .flavor:focus-visible { border-color: #E8788A; }
-  .flavor:focus .flavor-desc { opacity: 1; transform: none; }
+  .flavor:nth-child(odd) .flavor-photo { rotate: -2deg; }
+  .flavor:nth-child(even) .flavor-photo { rotate: 2deg; }
+  .flavor-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease-out-expo); }
+  .flavor-icon { font-size: 4.5rem; line-height: 1; filter: drop-shadow(0 10px 14px rgba(212, 90, 106, 0.25)); }
+  .flavor strong { font-family: var(--font-heading); font-size: 1.45rem; line-height: 1.15; }
   @media (hover: hover) {
-    .flavor:hover { transform: translateY(-4px); box-shadow: 0 20px 40px -24px rgba(212, 90, 106, 0.6); }
-    .flavor:hover .flavor-desc { opacity: 1; transform: none; }
-    .flavor:hover .flavor-icon { transform: rotate(-10deg) scale(1.1); }
+    .flavor:hover .flavor-photo { transform: translateY(-6px) scale(1.04); rotate: 0deg; }
+    .flavor:hover .flavor-photo img { transform: scale(1.08); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flavor-band { overflow-x: auto; mask-image: none; -webkit-mask-image: none; }
+    .flavor-track { animation: none; padding-inline: 1rem; }
   }
 
 
@@ -220,16 +232,15 @@ const minPrice = CAKE_SIZES[0].base;
   @media (max-width: 900px) {
     .layers-grid { grid-template-columns: 1fr; gap: 2rem; }
     .layer { margin-left: 0; }
-    .flavors { grid-template-columns: repeat(3, 1fr); }
   }
   @media (max-width: 480px) {
     .fact { padding: 1.25rem 0.75rem; }
     .fact-icon { width: 3rem; height: 3rem; font-size: 1.15rem; }
     .layer { padding: 1rem 1.1rem; }
-    .flavors { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
-    .flavor { min-height: 9.5rem; padding: 1rem 0.6rem; }
-    .flavor-icon { width: 3.4rem; height: 3.4rem; font-size: 1.7rem; }
-    .flavor strong { font-size: 0.88rem; }
-    .flavor-desc { font-size: 0.78rem; padding: 0.75rem; }
+    .flavor, .flavor-photo { width: 9.5rem; }
+    .flavor-track { gap: 1rem; }
+    @keyframes flavorSlide { to { transform: translateX(calc(-50% - 0.5rem)); } }
+    .flavor-icon { font-size: 3.4rem; }
+    .flavor strong { font-size: 1.2rem; }
   }
 </style>
