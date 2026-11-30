@@ -1,4 +1,4 @@
-// [data-counter="2018"]  counts up when visible (data-counter-from / -suffix optional)
+// [data-counter="2018"]  counts up when visible (data-counter-from / -suffix / -decimals optional)
 
 import gsap from 'gsap';
 import { reduceMotion } from './env';
@@ -8,7 +8,8 @@ export function initCounters() {
     const to = parseFloat(el.dataset.counter || '0');
     const from = parseFloat(el.dataset.counterFrom || '0');
     const suffix = el.dataset.counterSuffix || '';
-    const render = (n: number) => { el.textContent = Math.round(n).toString() + suffix; };
+    const decimals = parseInt(el.dataset.counterDecimals || '0', 10);
+    const render = (n: number) => { el.textContent = (decimals ? n.toFixed(decimals).replace('.', ',') : Math.round(n).toString()) + suffix; };
     if (reduceMotion) { render(to); return; }
     const state = { n: from };
     render(from);

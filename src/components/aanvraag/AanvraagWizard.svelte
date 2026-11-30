@@ -596,7 +596,7 @@
                 <div class="grid-2">
                   <label class="field">
                     <span class="legend">Allergieën <small>(optioneel)</small></span>
-                    <textarea rows="2" maxlength="500" placeholder="bv. glutenvrij, lactosevrij, noten…" bind:value={editor.allergies}></textarea>
+                    <textarea rows="2" maxlength="500" placeholder="bv. lactosevrij, noten…" bind:value={editor.allergies}></textarea>
                     <small class="hint">Let op: al mijn taarten kunnen sporen van gluten, noten en zuivel bevatten.</small>
                   </label>
                   <label class="field">

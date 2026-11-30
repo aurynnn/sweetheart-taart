@@ -24,7 +24,7 @@ export interface AanvraagItem {
 
 export const PRODUCTS: Array<{ id: ProductId; name: string; tagline: string; image: string; icon: string; from: string }> = [
   { id: 'feesttaart', name: 'Feesttaart', tagline: 'Luchtige biscuit met verse room & mascarpone, vanaf 8 personen', image: '/images/cards/trouwtaart-640.webp', icon: 'fa-cake-candles', from: 'vanaf €88' },
-  { id: 'koekjes', name: 'Koekjes', tagline: 'Prachtig versierd, vanaf 24 stuks', image: '/images/cards/koekjes-640.webp', icon: 'fa-cookie-bite', from: '€3 per koekje' },
+  { id: 'koekjes', name: 'Koekjes', tagline: 'Prachtig versierd, vanaf 24 stuks', image: '/images/cards/koekjes-640.webp', icon: 'fa-cookie-bite', from: '€4,50 per koekje' },
   { id: 'mini-gebak', name: 'Mini-gebak', tagline: 'Cupcakes & mini cupcakes', image: '/images/cards/cupcakes-640.webp', icon: 'fa-cookie', from: 'vanaf €9' },
 ];
 
@@ -219,8 +219,8 @@ export function optionLabel(options: Option[], value: string | undefined): strin
   return options.find(o => o.value === value)?.label ?? value;
 }
 
-/** Price per decorated cookie (koekjescollectie: "vanaf €3 per koekje", client nov 2026). */
-export const KOEKJE_PRICE = 3;
+/** Price per decorated cookie (koekjescollectie: "vanaf €4,50 per koekje", client nov 2026). */
+export const KOEKJE_PRICE = 4.5;
 
 /** Indicative price in euro. Mirrors the tariffs communicated on the collection pages. */
 export function itemPrice(item: AanvraagItem): number {
