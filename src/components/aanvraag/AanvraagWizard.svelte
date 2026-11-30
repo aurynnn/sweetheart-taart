@@ -16,7 +16,22 @@
   import ImageDrop from './ImageDrop.svelte';
 
   const DRAFT_KEY = 'sweetheart-aanvraag-draft-v2'; // v2: new cake sizes & flavours (nov 2026)
-  const SIZE_GROUPS = ([1, 2, 3] as const).map(layers => ({ layers, sizes: CAKE_SIZES.filter(s => s.layers === layers) }));
+  // Persons picker: − / + in steps of 2 (8 … 36); for 16–20 the customer also picks 1 or 2 layers
+  const PERSON_STEPS = [...new Set(CAKE_SIZES.map(s => s.persons))];
+  const sizesFor = (persons: number) => CAKE_SIZES.filter(s => s.persons === persons);
+  let currentSize = $derived(editor?.product === 'feesttaart' ? cakeSize(editor) : undefined);
+
+  function stepPersons(delta: number) {
+    if (!editor) return;
+    const cur = currentSize;
+    if (!cur) { editor.persons = sizesFor(PERSON_STEPS[0])[0].value; return; }
+    const i = PERSON_STEPS.indexOf(cur.persons) + delta;
+    if (i < 0 || i >= PERSON_STEPS.length) return;
+    const options = sizesFor(PERSON_STEPS[i]);
+    // Keep the chosen number of layers when that size exists, otherwise take the only option
+    editor.persons = (options.find(o => o.layers === cur.layers) ?? options[0]).value;
+  }
+  const surchargeLabel = (surcharge: number) => `+${formatEuro(surcharge)}`;
   const STEPS = [
     { id: 'producten', label: 'Producten', icon: 'fa-cake-candles' },
     { id: 'ophalen', label: 'Ophalen', icon: 'fa-calendar-day' },
@@ -434,16 +449,29 @@
 
                   <fieldset class="field" class:needs-attention={editorHasError('personen')} tabindex="-1">
                     <legend>Aantal personen <span class="req">*</span></legend>
-                    {#each SIZE_GROUPS as g}
-                      <p class="size-group">{g.layers === 1 ? 'Eénlaagstaart' : `${g.layers}-laagstaart`}</p>
-                      <div class="tiles tiles-sizes">
-                        {#each g.sizes as o}
-                          <button type="button" class="tile" class:is-on={editor.persons === o.value} aria-pressed={editor.persons === o.value} onclick={() => (editor!.persons = o.value)}>
-                            <strong>{o.persons}</strong><span>pers. · {formatEuro(o.base)}</span>
-                          </button>
-                        {/each}
+                    <div class="persons-picker">
+                      <div class="stepper-qty" role="group" aria-label="Aantal personen">
+                        <button type="button" aria-label="Minder personen" disabled={!currentSize || currentSize.persons === PERSON_STEPS[0]} onclick={() => stepPersons(-1)}><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
+                        <output aria-live="polite">
+                          {#key editor.persons}<span in:fly={{ y: -10, duration: 250 }}>{currentSize?.persons ?? '–'}</span>{/key}
+                          <small>personen</small>
+                        </output>
+                        <button type="button" aria-label="Meer personen" disabled={currentSize?.persons === PERSON_STEPS[PERSON_STEPS.length - 1]} onclick={() => stepPersons(1)}><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                       </div>
-                    {/each}
+                      {#if currentSize}
+                        {#if sizesFor(currentSize.persons).length > 1}
+                          <div class="chips layer-chips">
+                            {#each sizesFor(currentSize.persons) as o}
+                              <button type="button" class="chip" class:is-on={editor.persons === o.value} aria-pressed={editor.persons === o.value} onclick={() => (editor!.persons = o.value)}>{o.hint} <small>· {formatEuro(o.base)}</small></button>
+                            {/each}
+                          </div>
+                        {:else}
+                          <span class="size-price">{currentSize.hint} · <strong>{formatEuro(currentSize.base)}</strong></span>
+                        {/if}
+                      {:else}
+                        <span class="size-price">Tik op + om te kiezen · vanaf <strong>{formatEuro(CAKE_SIZES[0].base)}</strong></span>
+                      {/if}
+                    </div>
                     <p class="hint">Bestellen kan per 2 personen: kies zelf naar welk formaat je afrondt. Van 16 tot 20 personen kies je tussen één of twee lagen; een gestapelde taart kost iets meer door het extra werk. Meer dan {MAX_FORM_PERSONS} personen? <a href="mailto:{SITE.email}?subject=Aanvraag%20taart%20voor%20meer%20dan%20{MAX_FORM_PERSONS}%20personen">Mail me gerust</a>, dan maak ik een prijs op maat.</p>
                     {#if editorHasError('personen')}<p class="error" transition:slide>Kies het aantal personen</p>{/if}
                   </fieldset>
@@ -502,25 +530,22 @@
                           <span>{LAYER_LABELS[layerCount]?.[i] ?? `Laag ${i + 1}`}</span>
                           <select value={value} onchange={(e) => setLayerFlavor(i, (e.currentTarget as HTMLSelectElement).value)}>
                             <option value="">Geen voorkeur</option>
-                            {#each FLAVOR_CATEGORIES as c}
-                              <optgroup label={`${c.name}${c.surcharge ? ` (+ ${formatEuro(c.surcharge)} p.p.)` : ''}`}>
-                                {#each CAKE_FLAVORS.filter(f => f.category === c.id) as o}<option value={o.value}>{o.label}</option>{/each}
-                              </optgroup>
-                            {/each}
+                            {#each CAKE_FLAVORS as o}<option value={o.value}>{o.label}{FLAVOR_CATEGORIES[o.category].surcharge ? ` (${surchargeLabel(FLAVOR_CATEGORIES[o.category].surcharge)} p.p.)` : ''}</option>{/each}
                           </select>
                         </label>
                       {/each}
-                      <p class="hint">De prijs volgt de duurste gekozen smaak: <strong>{flavorCategory(editor.flavor).name}</strong>{flavorCategory(editor.flavor).surcharge ? ` (+ ${formatEuro(flavorCategory(editor.flavor).surcharge)} per persoon)` : ''}.</p>
+                      <p class="hint">De meerprijs volgt de duurste gekozen smaak{flavorCategory(editor.flavor).surcharge ? `: ${surchargeLabel(flavorCategory(editor.flavor).surcharge)} per persoon` : ''}.</p>
                     </div>
                   {:else}
-                  {#each FLAVOR_CATEGORIES as c}
-                    <p class="size-group">{c.name} <small>{c.surcharge ? `+ ${formatEuro(c.surcharge)} per persoon` : 'inbegrepen in de basisprijs'}</small></p>
-                    <div class="chips">
-                      {#each CAKE_FLAVORS.filter(f => f.category === c.id) as o}
-                        <button type="button" class="chip" class:is-on={editor.flavor === o.value} aria-pressed={editor.flavor === o.value} title={o.description} onclick={() => (editor!.flavor = editor!.flavor === o.value ? '' : o.value)}>{o.label}</button>
-                      {/each}
-                    </div>
-                  {/each}
+                  <div class="chips">
+                    {#each CAKE_FLAVORS as o}
+                      {@const extra = FLAVOR_CATEGORIES[o.category].surcharge}
+                      <button type="button" class="chip" class:is-on={editor.flavor === o.value} aria-pressed={editor.flavor === o.value} title={o.description} onclick={() => (editor!.flavor = editor!.flavor === o.value ? '' : o.value)}>
+                        {o.label}{#if extra}<span class="extra" aria-label={`${surchargeLabel(extra)} per persoon`}>{surchargeLabel(extra)}</span>{/if}
+                      </button>
+                    {/each}
+                  </div>
+                  {#if FLAVOR_CATEGORIES.some(c => c.surcharge)}<p class="hint">Het roze labeltje is de meerprijs per persoon.</p>{/if}
                   {#if cakeFlavor(editor.flavor)}
                     <p class="hint flavor-desc" transition:slide>{cakeFlavor(editor.flavor)?.description}</p>
                   {:else}
@@ -828,11 +853,13 @@
   .editor-foot { display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px dashed var(--line); }
   .price-tag { margin-right: auto; color: var(--muted); font-size: 0.9rem; }
   .price-tag small { font-size: 0.78rem; }
-  .size-group { margin: 0.6rem 0 0.4rem; font-size: 0.8rem; font-weight: 800; color: var(--ink); }
-  .size-group:first-of-type { margin-top: 0; }
-  .size-group small { font-weight: 500; color: var(--muted); margin-left: 0.25rem; }
-  .tiles-sizes { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
-  .tiles-sizes .tile { padding: 0.6rem 0.4rem; }
+  .persons-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+  .stepper-qty button:disabled { opacity: 0.35; cursor: default; }
+  .size-price { font-size: 0.875rem; color: var(--muted); }
+  .size-price strong { color: var(--pink-dark); font-weight: 800; }
+  .layer-chips .chip small { font-weight: 600; }
+  .chip .extra { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--blush); color: var(--pink-dark); font-size: 0.7rem; font-weight: 800; vertical-align: 0.08em; transition: background 250ms, color 250ms; }
+  .chip.is-on .extra { background: rgba(255, 255, 255, 0.25); color: white; }
   .hint { display: block; margin: 0.5rem 0 0; font-size: 0.8rem; line-height: 1.5; color: var(--muted); }
   .flavor-desc { padding: 0.6rem 0.8rem; border-radius: 0.8rem; background: var(--blush); color: var(--ink); }
   .layer-mode { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.75rem; }
