@@ -5,6 +5,7 @@ export const NAV_LINKS = [
   { href: '/feestcollectie', label: 'Feestcollectie', icon: 'fa-cake-candles' },
   { href: '/mini-collectie', label: 'Mini-collectie', icon: 'fa-ice-cream' },
   { href: '/koekjescollectie', label: 'Koekjes', icon: 'fa-cookie-bite' },
+  { href: '/tarieven', label: 'Tarieven', icon: 'fa-tag' },
   { href: '/tips', label: 'Tips', icon: 'fa-lightbulb' },
 ] as const;
 

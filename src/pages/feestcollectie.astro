@@ -6,36 +6,48 @@ import ContactCTA from '../components/ContactCTA.astro';
 import GalleryModal from '../components/GalleryModal.svelte';
 import CollectionHero from '../components/collection/CollectionHero.astro';
 import feestcollectieMedia from '../data/feestcollectie-media.json';
-import { listMedia, type MediaItem } from '../lib/r2';
+import { listMedia, randomHeroPhotos, type MediaItem } from '../lib/r2';
+import { CAKE_SIZES, CAKE_FLAVORS } from '../lib/catalog';
 
 // Live from R2 (cached), with the checked-in list as fallback when R2 is unreachable
 const galleryImages = await listMedia('feestcollectie', feestcollectieMedia as MediaItem[]);
-// Two recent creations for the hero collage (the very newest is the same wedding cake as trouwtaart.png)
-const recent = galleryImages.filter((m) => m.type === 'image');
-const heroPhotos = [recent[3], recent[5]].filter(Boolean).map((m) => m.src);
+// Three different gallery photos in the hero on every visit
+const heroPhotos = randomHeroPhotos(galleryImages, ['/images/trouwtaart.png']);
 
 const features = [
-  { icon: 'fa-user-group', title: 'Vanaf 8 personen', text: 'Eénlaagstaart' },
-  { icon: 'fa-layer-group', title: 'Vanaf 15 personen', text: 'Stapeltaart' },
-  { icon: 'fa-ruler-vertical', title: '8 cm hoog', text: 'Ruime porties' },
-  { icon: 'fa-wand-magic-sparkles', title: 'Op maat', text: 'Per laag een andere smaak' },
+  { icon: 'fa-user-group', title: 'Vanaf 8 personen', text: 'Eénlaagstaart tot 20 personen' },
+  { icon: 'fa-layer-group', title: 'Vanaf 16 personen', text: '2-laagstaart, per laag een smaak' },
+  { icon: 'fa-crown', title: 'Vanaf 36 personen', text: '3-laagstaart' },
+  { icon: 'fa-wand-magic-sparkles', title: 'Volledig in thema', text: 'Eetbare print inbegrepen' },
 ];
 
 const layers = [
-  { icon: 'fa-cake-candles', title: 'Luchtige biscuit', text: 'De basis van elke feesttaart, vers gebakken met speltbloem en bio-eitjes.' },
-  { icon: 'fa-ice-cream', title: 'Mousse-vulling', text: 'Aardbeien, frambozen, bananen of bosvruchten — of een rijke chocolademousse.' },
-  { icon: 'fa-brush', title: 'Afwerking', text: 'Afgesmeerd met botercrème of chocoladeganache en versierd volgens jouw thema.' },
+  { icon: 'fa-cake-candles', title: 'Luchtige biscuit', text: 'Vers en ambachtelijk gebakken met hoogwaardige ingrediënten.' },
+  { icon: 'fa-ice-cream', title: 'Romige vulling', text: 'Elke vulling is opgebouwd op een rijke, luchtige crème van verse room en mascarpone — enkel de cream cheese is een uitzondering.' },
+  { icon: 'fa-brush', title: 'Afwerking', text: 'Afgesmeerd met zijdezachte Swiss Meringue botercrème en volledig gedecoreerd in jouw thema, inclusief eetbare print.' },
 ];
 
 const knowHow = [
-  'Taarten worden meegegeven in aangepaste dozen',
-  'Bewaren: koel en droog',
-  'Per laag kan een verschillende smaak gekozen worden',
-  'Allergieën? Ik denk graag mee!',
+  'Eetbare print & thema-decoratie inbegrepen',
+  'Figuren, 3D of kunststof toppers: meerprijs na afspraak',
+  'Bewaren in de koelkast, 30–45 min. voor het aansnijden eruit',
+  'Kan sporen van gluten, noten en zuivel bevatten',
 ];
+
+// Real photo per flavour: drop src/assets/smaken/<slug>.webp|jpg|png (see README there)
+const photoFiles = import.meta.glob<string>('../assets/smaken/*.{webp,jpg,jpeg,png}', { eager: true, import: 'default', query: '?url' });
+const flavorPhoto = (slug: string) => Object.entries(photoFiles).find(([path]) => path.split('/').pop()!.replace(/\.[a-z]+$/, '') === slug)?.[1];
+// One icon per flavour for the flavour showcase (emoji: Font Awesome has no fruit/chocolate icons)
+const FLAVOR_ICONS: Record<string, string> = {
+  'luxe-vanille': '🍦', 'vanille-aardbei': '🍓', 'vanille-lemon-curd': '🍋', 'choco-cappuccino': '☕',
+  'choco-sinaasappel': '🍊', 'red-velvet': '❤️', 'witte-choco-framboos': '🤍', 'pina-colada': '🍍',
+  'botanical-strawberry': '🌿', 'double-chocolate': '🍫', 'choco-salty-caramel': '🍮', 'pink-velvet-cava': '🥂',
+  'pure-pistache': '💚', 'raspberry-rose': '🌹', 'choco-mousse-strawberry': '🍰', 'choco-violette': '💜',
+};
+const minPrice = CAKE_SIZES[0].base;
 ---
 
-<Layout title="Feestcollectie" description="Feestelijke taarten voor elke gelegenheid. Van verjaardag tot jubileum, met heerlijke mousse-vullingen en ambachtelijke afwerking." bodyClass="collection-page">
+<Layout title="Feestcollectie" description="Feesttaarten op maat vanaf 8 personen (€88): vullingen met verse room en mascarpone, Swiss Meringue botercrème, volledig in jouw thema. Alle smaken op een rij." bodyClass="collection-page">
   <Header />
 
   <main id="feestcollectie-main" class="collection">
@@ -43,10 +55,10 @@ const knowHow = [
       id="feestcollectie-hero"
       badge="Feestcollectie"
       title="De prachtigste feesttaarten"
-      subtitle="Mijn mooie, vrolijke feesttaarten bestaan uit een luchtige biscuit met heerlijke mousse-vullingen — volledig in het thema van jouw feest."
+      subtitle="Vers en ambachtelijk gebakken, gevuld met een luchtige crème van verse room en mascarpone en volledig gedecoreerd in het thema van jouw feest."
       product="feesttaart"
       ctaLabel="Bestellen"
-      photos={['/images/trouwtaart.png', ...heroPhotos]}
+      photos={heroPhotos}
     />
 
     <!-- Key facts -->
@@ -71,7 +83,7 @@ const knowHow = [
           <span class="eyebrow animate-on-scroll">Wat zit erin?</span>
           <h2 class="section-title" data-split>Laag voor laag lekker</h2>
           <p class="text-[var(--color-text-muted)] leading-relaxed animate-on-scroll stagger-1">
-            Ze worden gevuld met een heerlijke vruchten- of chocolademousse. Als basis bied ik aardbeien-, frambozen-, bananen- of bosvruchtenmousse aan. Dit geheel wordt afgesmeerd met botercrème of chocoladeganache voor een perfecte afwerking.
+            Uniek aan mijn taarten: álle vullingen zijn opgebouwd op een rijke, luchtige crème van verse room en mascarpone, zodat het eindresultaat licht blijft. Elke taart wordt afgesmeerd met Swiss Meringue botercrème en volledig in jouw thema gedecoreerd — een taart voor de basisprijs is dus al helemaal af, zonder meerkost.
           </p>
         </div>
         <ol class="layers">
@@ -88,12 +100,37 @@ const knowHow = [
       </div>
     </section>
 
+    <!-- Smaken: endless band of flavours, right to left -->
+    <section id="smaken" class="section c-section smaken">
+      <div class="container">
+        <header class="c-head">
+          <span class="eyebrow animate-on-scroll">Smaken</span>
+          <h2 class="section-title" data-split>Kies je smaakcombinatie</h2>
+          <p class="c-lead animate-on-scroll">{CAKE_FLAVORS.length} smaken om uit te kiezen. Bij een gestapelde taart mag elke laag een andere smaak hebben.</p>
+        </header>
+      </div>
+      <div class="flavor-band animate-on-scroll" style={`--count:${CAKE_FLAVORS.length}`}>
+        <ul class="flavor-track">
+          {[0, 1].map(copy => CAKE_FLAVORS.map(f => (
+            <li class="flavor" aria-hidden={copy ? 'true' : undefined}>
+              <span class="flavor-photo">
+                {flavorPhoto(f.value)
+                  ? <img src={flavorPhoto(f.value)} alt={copy ? '' : f.label} width="600" height="600" loading="lazy" decoding="async" />
+                  : <span class="flavor-icon" aria-hidden="true">{FLAVOR_ICONS[f.value] ?? '🍰'}</span>}
+              </span>
+              <strong>{f.label}</strong>
+            </li>
+          )))}
+        </ul>
+      </div>
+    </section>
+
     <!-- Gallery -->
     <section id="creaties" class="section c-section">
       <div class="container">
         <header class="c-head">
           <span class="eyebrow animate-on-scroll">Inspiratie</span>
-          <h2 class="section-title" data-split>Bekijk onze creaties</h2>
+          <h2 class="section-title" data-split>Bekijk mijn creaties</h2>
         </header>
         <div id="feestcollectie-gallery-modal" class="animate-on-scroll">
           <GalleryModal client:visible images={galleryImages} />
@@ -107,8 +144,8 @@ const knowHow = [
         <div class="c-price-card animate-on-scroll" data-tilt="3">
           <div class="c-price">
             <span class="c-price-label">Vanaf</span>
-            <span class="c-price-amount">€<span data-counter="45" data-counter-from="0">45</span></span>
-            <span class="c-price-unit">per feesttaart</span>
+            <span class="c-price-amount">€<span data-counter={minPrice} data-counter-from="0">{minPrice}</span></span>
+            <span class="c-price-unit">voor 8 personen</span>
             <small>indicatie · definitieve prijs na bevestiging</small>
           </div>
           <div class="c-price-body">
@@ -157,6 +194,39 @@ const knowHow = [
   .layer-icon { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--color-secondary); color: var(--color-primary-dark); font-size: 1.2rem; }
   .layer h3 { font-family: var(--font-heading); font-size: 1.5rem; margin: 0; }
   .layer p { margin: 0.2rem 0 0; color: var(--color-text-muted); font-size: 0.92rem; line-height: 1.6; }
+  .c-lead { max-width: 42rem; margin: 0.75rem auto 0; color: var(--color-text-muted); line-height: 1.7; }
+
+  /* Flavour band: two copies of the list slide left forever; pauses on hover */
+  .smaken { overflow: hidden; }
+  .flavor-band {
+    --speed: calc(var(--count) * 3.2s);
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .flavor-track { list-style: none; margin: 0; padding: 1rem 0 1.5rem; display: flex; gap: 1.5rem; width: max-content; animation: flavorSlide var(--speed) linear infinite; }
+  .flavor-band:hover .flavor-track { animation-play-state: paused; }
+  @keyframes flavorSlide { to { transform: translateX(calc(-50% - 0.75rem)); } }
+  .flavor { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; width: 13rem; text-align: center; }
+  .flavor-photo {
+    position: relative; display: grid; place-items: center; width: 13rem; aspect-ratio: 1; border-radius: 1.6rem; overflow: hidden;
+    background: linear-gradient(135deg, #FDEEF0, #FBD9DE); border: 4px solid #fff; box-shadow: 0 24px 44px -26px rgba(212, 90, 106, 0.7);
+    transition: transform 500ms var(--ease-spring);
+  }
+  .flavor:nth-child(odd) .flavor-photo { rotate: -2deg; }
+  .flavor:nth-child(even) .flavor-photo { rotate: 2deg; }
+  .flavor-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease-out-expo); }
+  .flavor-icon { font-size: 4.5rem; line-height: 1; filter: drop-shadow(0 10px 14px rgba(212, 90, 106, 0.25)); }
+  .flavor strong { font-family: var(--font-heading); font-size: 1.45rem; line-height: 1.15; }
+  @media (hover: hover) {
+    .flavor:hover .flavor-photo { transform: translateY(-6px) scale(1.04); rotate: 0deg; }
+    .flavor:hover .flavor-photo img { transform: scale(1.08); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flavor-band { overflow-x: auto; mask-image: none; -webkit-mask-image: none; }
+    .flavor-track { animation: none; padding-inline: 1rem; }
+  }
+
+
   .order-intro { color: var(--color-text-muted); margin: 0 0 1.25rem; }
 
   @media (max-width: 900px) {
@@ -167,5 +237,10 @@ const knowHow = [
     .fact { padding: 1.25rem 0.75rem; }
     .fact-icon { width: 3rem; height: 3rem; font-size: 1.15rem; }
     .layer { padding: 1rem 1.1rem; }
+    .flavor, .flavor-photo { width: 9.5rem; }
+    .flavor-track { gap: 1rem; }
+    @keyframes flavorSlide { to { transform: translateX(calc(-50% - 0.5rem)); } }
+    .flavor-icon { font-size: 3.4rem; }
+    .flavor strong { font-size: 1.2rem; }
   }
 </style>
