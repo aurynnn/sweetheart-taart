@@ -19,7 +19,8 @@ export const SITE = {
     postalCode: '8400',
     city: 'Oostende',
   },
-  openingHours: 'Donderdag 17u – 20u (niet tijdens schoolvakanties)',
+  /** No shop and no fixed hours: a cake is discussed by appointment only (client, nov 2026). */
+  openingHours: 'Enkel op afspraak',
   reviewUrl: 'https://search.google.com/local/writereview?placeid=ChIJ722oViGs3EcRQQq7hspVsDs',
   social: {
     facebook: 'https://www.facebook.com/pages/category/Product-Service/Sweetheart-koekjes-cake-en-taart-131377077490172/',
