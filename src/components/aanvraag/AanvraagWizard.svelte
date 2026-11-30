@@ -76,16 +76,17 @@
 
   // ── Flavour per layer (stacked cakes) ─────────────────────────────────
   // Stored comma-separated in editor.flavor, bottom → top; the price follows the most expensive one.
+  const BASE_FLAVOR = CAKE_FLAVORS[0].value; // Luxe Vanille: the standard choice, no surcharge
   const LAYER_LABELS: Record<number, string[]> = { 2: ['Onderste laag', 'Bovenste laag'], 3: ['Onderste laag', 'Middelste laag', 'Bovenste laag'] };
   let layerCount = $derived(editor?.product === 'feesttaart' ? (cakeSize(editor)?.layers ?? 1) : 1);
   let perLayer = $derived(!!layerFlavors(editor?.flavor));
   function layerValues(): string[] {
     const parts = layerFlavors(editor?.flavor) ?? [];
-    return Array.from({ length: layerCount }, (_, i) => parts[i] ?? '');
+    return Array.from({ length: layerCount }, (_, i) => parts[i] || BASE_FLAVOR);
   }
   function setPerLayer(on: boolean) {
     if (!editor) return;
-    const first = (layerFlavors(editor.flavor) ?? [editor.flavor ?? ''])[0] ?? '';
+    const first = (layerFlavors(editor.flavor) ?? [editor.flavor ?? ''])[0] || BASE_FLAVOR;
     // A list of identical values marks "per layer" mode even before a choice differs
     editor.flavor = on ? Array.from({ length: layerCount }, () => first).join(',') : first;
   }
@@ -99,7 +100,7 @@
     if (!editor || editor.product !== 'feesttaart') return;
     const parts = layerFlavors(editor.flavor);
     if (!parts) return;
-    if (layerCount === 1) editor.flavor = parts[0] ?? '';
+    if (layerCount === 1) editor.flavor = parts[0] || BASE_FLAVOR;
     else if (parts.length !== layerCount) editor.flavor = layerValues().join(',');
   });
   let deposit = $derived(items.reduce((s, i) => s + itemDeposit(i), 0));
@@ -199,7 +200,7 @@
 
   // ── Product editor ────────────────────────────────────────────────────
   function blankItem(product: ProductId): AanvraagItem {
-    if (product === 'feesttaart') return { product, event: '', persons: CAKE_SIZES[0].value, flavor: '', topper: '', allergies: '', message: '' };
+    if (product === 'feesttaart') return { product, event: '', persons: CAKE_SIZES[0].value, flavor: CAKE_FLAVORS[0].value, topper: '', allergies: '', message: '' };
     if (product === 'koekjes') return { product, quantity: KOEKJES_QTY.min, flavor: '', allergies: '', message: '' };
     return { product, miniType: 'cupcakes', quantity: MINI_TYPES[0].min, flavor: '', allergies: '', message: '' };
   }
@@ -535,7 +536,6 @@
                         <label class="layer-select">
                           <span>{LAYER_LABELS[layerCount]?.[i] ?? `Laag ${i + 1}`}</span>
                           <select class="select" value={value} onchange={(e) => setLayerFlavor(i, (e.currentTarget as HTMLSelectElement).value)}>
-                            <option value="">Geen voorkeur</option>
                             {#each CAKE_FLAVORS as o}<option value={o.value}>{flavorOptionLabel(o)}</option>{/each}
                           </select>
                         </label>
@@ -544,19 +544,14 @@
                     </div>
                   {:else}
                   <div class="flavor-select">
-                    <select class="select" aria-label="Smaak" value={editor.flavor} onchange={(e) => (editor!.flavor = (e.currentTarget as HTMLSelectElement).value)}>
-                      <option value="">Geen voorkeur, ik laat me adviseren</option>
+                    <select class="select" aria-label="Smaak" value={editor.flavor || BASE_FLAVOR} onchange={(e) => (editor!.flavor = (e.currentTarget as HTMLSelectElement).value)}>
                       {#each CAKE_FLAVORS as o}<option value={o.value}>{flavorOptionLabel(o)}</option>{/each}
                     </select>
                     {#if flavorCategory(editor.flavor).surcharge}
                       <span class="extra" transition:fade={{ duration: 150 }}>{surchargeLabel(flavorCategory(editor.flavor).surcharge)} p.p.</span>
                     {/if}
                   </div>
-                  {#if cakeFlavor(editor.flavor)}
-                    <p class="hint flavor-desc" transition:slide>{cakeFlavor(editor.flavor)?.description}</p>
-                  {:else}
-                    <p class="hint">Nog geen keuze? Dan adviseer ik je graag. Elke vulling is gemaakt met verse room en mascarpone; de taart wordt afgesmeerd met Swiss Meringue botercrème.</p>
-                  {/if}
+                  <p class="hint flavor-desc">{cakeFlavor(editor.flavor || BASE_FLAVOR)?.description}</p>
                   {/if}
                 </fieldset>
                 {:else}
