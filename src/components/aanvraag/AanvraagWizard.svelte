@@ -7,8 +7,9 @@
   import { cubicOut, backOut } from 'svelte/easing';
   import {
     type AanvraagItem, type ProductId,
-    PRODUCTS, EVENTS, CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, FLAVORS, TOPPERS, MINI_TYPES, KOEKJES_QTY, MINI_MAX, MAX_ITEMS,
+    PRODUCTS, EVENTS, CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, TOPPERS, MINI_TYPES, KOEKJES_QTY, MINI_MAX, MAX_ITEMS,
     EMAIL_RE, isValidPhone, itemPrice, itemSummary, validateItem, formatEuro, optionLabel, productName, itemDeposit, cakeFlavor, cakeSize, layerFlavors, flavorCategory, MAX_FORM_PERSONS,
+    KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, MINI_FLAVOR_DEFAULT, miniFlavorParts,
   } from '../../lib/catalog';
   import AanvraagCalendar from './AanvraagCalendar.svelte';
   import Confetti from './Confetti.svelte';
@@ -201,8 +202,8 @@
   // ── Product editor ────────────────────────────────────────────────────
   function blankItem(product: ProductId): AanvraagItem {
     if (product === 'feesttaart') return { product, event: '', persons: CAKE_SIZES[0].value, flavor: CAKE_FLAVORS[0].value, topper: '', allergies: '', message: '' };
-    if (product === 'koekjes') return { product, quantity: KOEKJES_QTY.min, flavor: '', allergies: '', message: '' };
-    return { product, miniType: 'cupcakes', quantity: MINI_TYPES[0].min, flavor: '', allergies: '', message: '' };
+    if (product === 'koekjes') return { product, quantity: KOEKJES_QTY.min, flavor: KOEKJE_FLAVORS[0].value, allergies: '', message: '' };
+    return { product, miniType: 'cupcakes', quantity: MINI_TYPES[0].min, flavor: MINI_FLAVOR_DEFAULT, allergies: '', message: '' };
   }
 
   async function openEditor(product: ProductId, index: number | null = null) {
@@ -256,6 +257,16 @@
       : { ...MINI_TYPES.find((t) => t.value === editor!.miniType)!, max: MINI_MAX };
     const next = (editor.quantity ?? conf.min) + delta * conf.step;
     editor.quantity = Math.max(conf.min, Math.min(conf.max, next));
+  }
+
+  // Cupcake flavour = "cake|vulling|afwerking"; an old or empty value starts from the defaults
+  function miniParts(): string[] {
+    return miniFlavorParts(editor?.flavor) ?? MINI_FLAVOR_DEFAULT.split('|');
+  }
+  function setMiniPart(i: number, value: string) {
+    const parts = miniParts();
+    parts[i] = value;
+    editor!.flavor = parts.join('|');
   }
 
   function setMiniType(value: string) {
@@ -557,9 +568,23 @@
                 {:else}
                 <fieldset class="field">
                   <legend>Smaak</legend>
-                  <select class="select" aria-label="Smaak" value={editor.flavor} onchange={(e) => (editor!.flavor = (e.currentTarget as HTMLSelectElement).value)}>
-                    {#each FLAVORS as o}<option value={o.value}>{o.label}{o.hint ? ` (${o.hint.toLowerCase()})` : ''}</option>{/each}
-                  </select>
+                  {#if editor.product === 'koekjes'}
+                    <select class="select" aria-label="Smaak" value={KOEKJE_FLAVORS.some(o => o.value === editor!.flavor) ? editor.flavor : KOEKJE_FLAVORS[0].value} onchange={(e) => (editor!.flavor = (e.currentTarget as HTMLSelectElement).value)}>
+                      {#each KOEKJE_FLAVORS as o}<option value={o.value}>{o.label}</option>{/each}
+                    </select>
+                    <p class="hint">De afwerking is helemaal naar wens: beschrijf je idee bij "Wensen & thema" of voeg een voorbeeldfoto toe.</p>
+                  {:else}
+                    <div class="mini-selects">
+                      {#each MINI_FLAVOR_PARTS as part, i}
+                        <label class="layer-select">
+                          <span>{part.label}</span>
+                          <select class="select" value={miniParts()[i]} onchange={(e) => setMiniPart(i, (e.currentTarget as HTMLSelectElement).value)}>
+                            {#each part.options as o}<option value={o.value}>{o.label}</option>{/each}
+                          </select>
+                        </label>
+                      {/each}
+                    </div>
+                  {/if}
                 </fieldset>
                 {/if}
 
@@ -864,6 +889,8 @@
     background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23E8788A' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 0.95rem center; }
   .select:focus { outline: none; border-color: var(--pink); box-shadow: 0 0 0 3px rgba(232,120,138,0.18); }
   .layer-select .select { max-width: none; }
+  .mini-selects { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+  @media (max-width: 640px) { .mini-selects { grid-template-columns: 1fr; } }
   .flavor-select { display: flex; align-items: center; gap: 0.6rem; }
   .flavor-select .extra { flex-shrink: 0; padding: 0.3rem 0.65rem; border-radius: 999px; background: var(--blush); color: var(--pink-dark); font-size: 0.78rem; font-weight: 800; }
   .hint a { color: var(--pink-dark); font-weight: 700; }
