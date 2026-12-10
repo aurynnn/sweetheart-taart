@@ -1,24 +1,166 @@
 ---
-// CalendarHoursView.astro — Tab 3: Werkuren (composes WorkDays + MaxOrders)
+// CalendarHoursView.astro — Tab: Werkuren (open days, lead time, max orders).
+// Always shows what is stored; every change is saved by itself (POST /admin/api/work-settings).
 import CalendarWorkDaysView from './CalendarWorkDaysView.astro';
 import CalendarLeadTimeView from './CalendarLeadTimeView.astro';
 import CalendarMaxOrdersView from './CalendarMaxOrdersView.astro';
+import type { WorkSettings } from '../../../lib/workSettings';
 
-const { maxOrdersPerDay = 3, availableDays = [1, 2, 3, 4, 5, 6], leadTimeDays = 0 } = Astro.props;
+/** null = could not be read from the database */
+const { settings } = Astro.props as { settings: WorkSettings | null };
 ---
 
 <div class="tab-content" id="tab-uren">
-  <div class="hours-layout">
-    <CalendarWorkDaysView availableDays={availableDays} />
-    <CalendarLeadTimeView leadTimeDays={leadTimeDays} />
-    <CalendarMaxOrdersView maxOrdersPerDay={maxOrdersPerDay} />
-  </div>
+  {settings ? (
+    <div class="hours-layout" id="work-settings" data-settings={JSON.stringify(settings)}>
+      <p class="save-status" id="work-status" role="status" aria-live="polite">Wijzigingen worden automatisch bewaard.</p>
+      <CalendarWorkDaysView availableDays={settings.availableDays} />
+      <CalendarLeadTimeView leadTimeDays={settings.leadTimeDays} />
+      <CalendarMaxOrdersView maxOrdersPerDay={settings.maxOrdersPerDay} />
+    </div>
+  ) : (
+    <p class="alert alert-error">Je werkuren konden niet geladen worden. Er is niets gewijzigd. Vernieuw de pagina om opnieuw te proberen.</p>
+  )}
 </div>
 
-<style>
-  .hours-layout {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
+<script>
+  import type { WorkSettings, WorkSettingsPatch } from '../../../lib/workSettings';
+
+  const root = document.getElementById('work-settings');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    let saved: WorkSettings = JSON.parse(root.dataset.settings!); // as stored in the database
+    let pending: WorkSettingsPatch = {}; // changed here, not sent yet
+    let sending = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const status = document.getElementById('work-status')!;
+    const lead = document.getElementById('leadTimeDays') as HTMLInputElement;
+    const max = document.getElementById('maxOrders') as HTMLInputElement;
+    const cards = [...root.querySelectorAll<HTMLButtonElement>('.day-card')];
+    const isOn = (card: HTMLElement) => card.getAttribute('aria-pressed') === 'true';
+    const hasPending = () => Object.keys(pending).length > 0;
+
+    function say(text: string, kind: '' | 'ok' | 'error' = '') {
+      status.textContent = text;
+      status.dataset.kind = kind;
+    }
+
+    function setCard(card: HTMLElement, on: boolean) {
+      card.classList.toggle('active', on);
+      card.classList.toggle('inactive', !on);
+      card.setAttribute('aria-pressed', String(on));
+    }
+
+    /** Texts and dots that follow from the two numbers */
+    function paintNumbers() {
+      const days = Number(lead.value) || 0;
+      document.getElementById('leadTimeHint')!.textContent = days === 0
+        ? 'Uitgeschakeld — klanten kunnen voor elke datum bestellen.'
+        : `De eerstvolgende beschikbare datum is over ${days} dag${days === 1 ? '' : 'en'}.`;
+      document.querySelectorAll('#order-indicators .order-dot').forEach((dot, i) => dot.classList.toggle('filled', i < Number(max.value)));
+    }
+
+    function showSaved() {
+      cards.forEach((card) => setCard(card, saved.availableDays.includes(Number(card.dataset.day))));
+      lead.value = String(saved.leadTimeDays);
+      max.value = String(saved.maxOrdersPerDay);
+      paintNumbers();
+    }
+
+    function queue(patch: WorkSettingsPatch, delay = 0) {
+      pending = { ...pending, ...patch, ...(patch.days ? { days: { ...pending.days, ...patch.days } } : {}) };
+      say('Bezig met bewaren…');
+      clearTimeout(timer);
+      timer = setTimeout(send, delay);
+    }
+
+    const post = (patch: WorkSettingsPatch, keepalive = false) =>
+      fetch('/admin/api/work-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+        keepalive,
+      });
+
+    // One save at a time, so an older one can never overtake a newer one
+    async function send() {
+      if (sending || !hasPending()) return;
+      clearTimeout(timer);
+      sending = true;
+      const patch = pending;
+      pending = {};
+      let error = '';
+      try {
+        const res = await post(patch);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) throw new Error(res.status === 401 ? 'je bent uitgelogd, log opnieuw in' : data.error || `fout ${res.status}`);
+        saved = data.settings;
+      } catch (err) {
+        error = err instanceof TypeError ? 'geen verbinding' : (err as Error).message;
+      }
+      sending = false;
+      if (error) {
+        pending = {};
+        clearTimeout(timer);
+        showSaved(); // never leave something on screen that isn't stored
+        say(`Niet bewaard: ${error}.`, 'error');
+      } else if (hasPending()) {
+        send();
+      } else {
+        showSaved();
+        say(saved.availableDays.length ? '✓ Bewaard' : '✓ Bewaard. Let op: alle dagen zijn gesloten, klanten kunnen niets bestellen.', saved.availableDays.length ? 'ok' : 'error');
+      }
+      window.dispatchEvent(new Event('availability-changed')); // refresh the month calendar
+    }
+
+    for (const card of cards) {
+      card.addEventListener('click', () => {
+        const on = !isOn(card);
+        setCard(card, on);
+        queue({ days: { [card.dataset.day!]: on } });
+      });
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('.preset-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const open: number[] = JSON.parse(btn.dataset.days!);
+      if (!open.length && !window.confirm('Alle dagen sluiten? Klanten kunnen dan niets meer bestellen.')) return;
+      cards.forEach((card) => setCard(card, open.includes(Number(card.dataset.day))));
+      queue({ days: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, open.includes(d)])) });
+    }));
+
+    function number(input: HTMLInputElement, key: 'leadTimeDays' | 'maxOrdersPerDay') {
+      const set = (value: number) => {
+        if (!Number.isFinite(value)) value = saved[key]; // emptied field
+        input.value = String(Math.min(Number(input.max), Math.max(Number(input.min), Math.round(value))));
+        paintNumbers();
+        queue({ [key]: Number(input.value) }, 500); // clicking + a few times is one save
+      };
+      input.addEventListener('change', () => set(input.valueAsNumber));
+      root.querySelectorAll<HTMLButtonElement>(`[data-step-for="${input.id}"]`).forEach((btn) =>
+        btn.addEventListener('click', () => set((Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : saved[key]) + Number(btn.dataset.step))));
+    }
+    number(lead, 'leadTimeDays');
+    number(max, 'maxOrdersPerDay');
+
+    // Leaving within that half second still saves
+    window.addEventListener('pagehide', () => {
+      if (!hasPending()) return;
+      clearTimeout(timer);
+      post(pending, true).catch(() => {});
+      pending = {};
+    });
+    // Back button: the browser may show an old copy of this page, so read it again
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
+    showSaved(); // browsers may restore old input values on a refresh
   }
+</script>
+
+<style>
+  .hours-layout { display: flex; flex-direction: column; gap: 1.25rem; }
+  .save-status { margin: 0; font-size: 0.875rem; color: #64748b; }
+  .save-status[data-kind='ok'] { color: #166534; }
+  .save-status[data-kind='error'] { color: #b91c1c; font-weight: 600; }
 </style>

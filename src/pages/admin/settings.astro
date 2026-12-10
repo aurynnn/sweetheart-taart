@@ -1,33 +1,46 @@
 ---
 import AdminLayout from '../../layouts/admin/AdminLayout.astro';
 
-// Settings loaded from database (mock for now)
-const settings = {
-  maxOrdersPerDay: 3,
-  leadTimeDays: 0,
-  recurringUnavailableDays: [0],
-  availableDays: [1, 2, 3, 4, 5, 6]
-};
-
-const dayNames = [
-  { num: 0, name: 'Zondag' },
-  { num: 1, name: 'Maandag' },
-  { num: 2, name: 'Dinsdag' },
-  { num: 3, name: 'Woensdag' },
-  { num: 4, name: 'Donderdag' },
-  { num: 5, name: 'Vrijdag' },
-  { num: 6, name: 'Zaterdag' },
-];
 import EmailSettings from '../../components/admin/EmailSettings.svelte';
 import CalendarConnection from '../../components/admin/calendar/CalendarConnection.astro';
 import { getConnection, googleConfigured } from '../../lib/googleCalendar';
 import { getFeedToken } from '../../lib/calendarFeed';
 
+import { getOrderForm } from '../../lib/orderForm';
+
 const calendarConnection = await getConnection();
+const orderForm = await getOrderForm();
 const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t}.ics`).catch(() => null);
 ---
 
 <AdminLayout title="Instellingen">
+  <div class="settings-section" id="bestelformulier">
+    <h2>Bestelformulier</h2>
+    <p class="section-description">
+      Kies welk formulier klanten zien op <a href="/aanvraag" target="_blank" rel="noopener">/aanvraag</a>. Bestellingen komen gewoon binnen bij Aanvragen.
+    </p>
+    <div class="settings-card">
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Kerstcollectie</strong>
+          <span id="orderFormHint">{orderForm === 'kerst'
+            ? 'Aan: klanten kunnen enkel kerstkoekjes of de kersttaart bestellen. Het gewone formulier staat uit.'
+            : 'Uit: klanten zien het gewone aanvraagformulier (feesttaart, koekjes, mini-gebak).'}</span>
+        </div>
+        <label class="toggle" title="Kerstcollectie aan/uit">
+          <input type="checkbox" id="orderFormToggle" checked={orderForm === 'kerst'} aria-describedby="orderFormHint" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <p class="toggle-status" id="orderFormStatus" role="status" aria-live="polite"></p>
+      <p class="preview-links">
+        Eerst bekijken? <a href="/aanvraag?voorbeeld=kerst" target="_blank" rel="noopener">Voorbeeld kerstformulier</a>
+        · <a href="/aanvraag?voorbeeld=standaard" target="_blank" rel="noopener">Voorbeeld gewoon formulier</a>
+        <small>(enkel zichtbaar voor jou als je ingelogd bent)</small>
+      </p>
+    </div>
+  </div>
+
   <div class="settings-section">
     <h2>Agenda</h2>
     <p class="section-description">
@@ -44,168 +57,37 @@ const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t
     </p>
     <EmailSettings client:load />
   </div>
-
-  <div class="settings-section">
-    <h2>Werkuren</h2>
-    <p class="section-description">
-      Stel je standaard werkuren in. Deze worden gebruikt voor beschikbaarheidsberekening.
-    </p>
-    
-    <div class="settings-card">
-      <div class="hours-grid">
-        {dayNames.map((day) => {
-          const isAvailable = settings.availableDays.includes(day.num);
-          return (
-            <div class={`day-row ${!isAvailable ? 'disabled' : ''}`}>
-              <span class="day-label">{day.name}</span>
-              <button type="button" class={`day-toggle-btn ${isAvailable ? 'active' : ''}`} data-day={day.num}>
-                {isAvailable ? 'Open' : 'Gesloten'}
-              </button>
-            </div>
-          );
-        })}
-
-      </div>
-      
-      <div class="form-group" style="margin-top: 1.5rem;">
-        <label for="maxOrders">Maximale bestellingen per dag</label>
-        <div class="number-input">
-          <button type="button" onclick="adjustMaxOrders(-1)">−</button>
-          <input type="number" id="maxOrders" value={settings.maxOrdersPerDay} min="1" max="20" />
-          <button type="button" onclick="adjustMaxOrders(1)">+</button>
-        </div>
-      </div>
-
-      <div class="form-group" style="margin-top: 1.5rem;">
-        <label for="leadTimeDays">Minimale doorlooptijd (dagen)</label>
-        <p class="field-hint">Klanten kunnen pas bestellen vanaf dit aantal dagen vantevoren.<br/>Zet op 0 om uit te schakelen.</p>
-        <div class="number-input">
-          <button type="button" onclick="adjustLeadTime(-1)">−</button>
-          <input type="number" id="leadTimeDays" value={settings.leadTimeDays ?? 0} min="0" max="60" />
-          <button type="button" onclick="adjustLeadTime(1)">+</button>
-        </div>
-      </div>
-      
-      <div class="card-actions">
-        <button class="btn btn-primary" id="saveSettingsBtn">Opslaan</button>
-      </div>
-    </div>
-  </div>
 </AdminLayout>
 
 <script>
-  import { todayIso, addDays } from '../../lib/dates';
-  // Load settings from API on page load
-  async function loadSettings() {
+  // Bestelformulier switch: saved right away
+  const formToggle = document.getElementById('orderFormToggle') as HTMLInputElement | null;
+  const formHint = document.getElementById('orderFormHint');
+  const formStatus = document.getElementById('orderFormStatus');
+  const HINTS = {
+    kerst: 'Aan: klanten kunnen enkel kerstkoekjes of de kersttaart bestellen. Het gewone formulier staat uit.',
+    standaard: 'Uit: klanten zien het gewone aanvraagformulier (feesttaart, koekjes, mini-gebak).',
+  };
+  formToggle?.addEventListener('change', async () => {
+    const form = formToggle.checked ? 'kerst' : 'standaard';
+    formToggle.disabled = true;
+    if (formStatus) formStatus.textContent = 'Bezig met opslaan…';
     try {
-      const startDate = todayIso();
-      const endDate = addDays(startDate, 90);
-      const res = await fetch(`/api/availability?startDate=${startDate}&endDate=${endDate}`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const settings = data.settings || {};
-
-      // Update maxOrders
-      const maxOrdersInput = document.getElementById('maxOrders') as HTMLInputElement;
-      if (maxOrdersInput && settings.maxOrdersPerDay) {
-        maxOrdersInput.value = String(settings.maxOrdersPerDay);
-      }
-
-      // Update leadTimeDays
-      const leadTimeInput = document.getElementById('leadTimeDays') as HTMLInputElement;
-      if (leadTimeInput && settings.leadTimeDays !== undefined) {
-        leadTimeInput.value = String(settings.leadTimeDays);
-      }
-
-      // Update day availability toggles (the buttons have data-day attributes)
-      const availableDays: number[] = settings.availableDays || [];
-      document.querySelectorAll<HTMLElement>('.day-toggle-btn').forEach(btn => {
-        const day = parseInt(btn.dataset.day || '0');
-        const isAvail = availableDays.includes(day);
-        btn.classList.toggle('active', isAvail);
-        const row = btn.closest('.day-row');
-        if (row) {
-          row.classList.toggle('disabled', !isAvail);
-        }
-      });
-    } catch (err) {
-      console.error('Failed to load settings:', err);
-    }
-  }
-
-  function adjustMaxOrders(delta: number) {
-    const input = document.getElementById('maxOrders') as HTMLInputElement;
-    const newValue = Math.min(20, Math.max(1, parseInt(input.value) + delta));
-    input.value = String(newValue);
-  }
-
-  function adjustLeadTime(delta: number) {
-    const input = document.getElementById('leadTimeDays') as HTMLInputElement;
-    const newValue = Math.min(60, Math.max(0, parseInt(input.value) + delta));
-    input.value = String(newValue);
-  }
-
-
-  document.getElementById('saveSettingsBtn')?.addEventListener('click', async () => {
-    const btn = document.getElementById('saveSettingsBtn') as HTMLButtonElement;
-    btn.disabled = true;
-    btn.textContent = 'Bezig met opslaan...';
-
-    try {
-      const maxOrders = parseInt((document.getElementById('maxOrders') as HTMLInputElement).value) || 3;
-      const leadTimeDays = parseInt((document.getElementById('leadTimeDays') as HTMLInputElement).value) || 0;
-
-      // Collect available days from toggle buttons
-      const availableDays: number[] = [];
-      document.querySelectorAll('.day-toggle-btn.active').forEach(btn => {
-        const day = parseInt((btn as HTMLElement).dataset.day || '0');
-        availableDays.push(day);
-      });
-
-      const allDays = [0, 1, 2, 3, 4, 5, 6];
-      const recurringUnavailableDays = allDays.filter(d => !availableDays.includes(d));
-
-      const res = await fetch('/api/availability', {
+      const res = await fetch('/admin/api/order-form', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          maxOrdersPerDay: maxOrders,
-          leadTimeDays,
-          availableDays,
-          recurringUnavailableDays,
-          blockedDates: [],
-          slotOverrides: {},
-        }),
+        body: JSON.stringify({ form }),
       });
-
-      if (res.ok) {
-        btn.textContent = '✓ Opgeslagen';
-        setTimeout(() => {
-          btn.textContent = 'Opslaan';
-          btn.disabled = false;
-        }, 2000);
-      } else {
-        throw new Error('Save failed');
-      }
-    } catch (err) {
-      console.error('Failed to save settings:', err);
-      btn.textContent = 'Fout bij opslaan';
-      btn.disabled = false;
+      if (!res.ok) throw new Error(String(res.status));
+      if (formHint) formHint.textContent = HINTS[form];
+      if (formStatus) formStatus.textContent = form === 'kerst' ? '✓ Kerstformulier staat aan' : '✓ Gewoon formulier staat aan';
+    } catch {
+      formToggle.checked = !formToggle.checked;
+      if (formStatus) formStatus.textContent = 'Opslaan mislukt, probeer opnieuw.';
+    } finally {
+      formToggle.disabled = false;
     }
   });
-
-  // Toggle day availability
-  document.querySelectorAll('.day-toggle-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      btn.classList.toggle('active');
-      const row = btn.closest('.day-row');
-      if (row) {
-        row.classList.toggle('disabled', !btn.classList.contains('active'));
-      }
-    });
-  });
-
-  loadSettings();
 </script>
 
 <style>
@@ -313,145 +195,10 @@ input:checked + .slider:before {
   transform: translateX(20px);
 }
 
-/* Hours Grid */
-.hours-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
+#bestelformulier .preview-links { margin: 0.5rem 0 0; font-size: 0.8125rem; color: #64748b; }
+#bestelformulier .preview-links a { color: #e11d48; text-decoration: underline; }
+#bestelformulier .section-description a { color: #e11d48; text-decoration: underline; }
+.toggle-status { margin: 0.75rem 0 0; font-size: 0.8125rem; color: #64748b; min-height: 1.2em; }
+.toggle input:focus-visible + .slider { outline: 2px solid #e11d48; outline-offset: 2px; }
 
-.day-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.day-row.disabled {
-  opacity: 0.5;
-}
-
-.day-label {
-  width: 100px;
-  font-weight: 500;
-  color: #334155;
-}
-
-.time-input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  width: 100px;
-}
-
-.time-separator {
-  color: #64748b;
-  font-size: 0.875rem;
-}
-
-.closed-text {
-  color: #64748b;
-  font-size: 0.875rem;
-  font-style: italic;
-}
-
-.form-group {
-  margin-top: 1rem;
-}
-
-.form-group label {
-  display: block;
-  font-weight: 500;
-  color: #374151;
-  margin-bottom: 0.5rem;
-}
-
-.number-input {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.number-input button {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid #e2e8f0;
-  background: white;
-  border-radius: 0.5rem;
-  font-size: 1.25rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.number-input button:hover {
-  background: #f8fafc;
-}
-
-.number-input input {
-  width: 4rem;
-  height: 2.5rem;
-  text-align: center;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.5rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.field-hint {
-  font-size: 0.8125rem;
-  color: #64748b;
-  margin: 0.25rem 0 0.75rem;
-  line-height: 1.5;
-}
-
-.card-actions {
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid #f1f5f9;
-}
-
-/* Buttons */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition: all 0.2s;
-  cursor: pointer;
-  border: none;
-}
-
-.btn-primary {
-  background: #e11d48;
-  color: white;
-}
-
-.btn-primary:hover {
-  background: #be123c;
-}
-
-.btn-secondary {
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #e2e8f0;
-}
-
-.btn-secondary:hover {
-  background: #e2e8f0;
-}
-
-.btn-danger {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.btn-danger:hover {
-  background: #fecaca;
-}
 </style>

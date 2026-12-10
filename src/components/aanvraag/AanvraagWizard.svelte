@@ -9,14 +9,24 @@
     type AanvraagItem, type ProductId,
     PRODUCTS, EVENTS, CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, TOPPERS, MINI_TYPES, KOEKJES_QTY, MINI_MAX, MAX_ITEMS,
     EMAIL_RE, isValidPhone, itemPrice, itemSummary, validateItem, formatEuro, optionLabel, productName, itemDeposit, cakeFlavor, cakeSize, layerFlavors, flavorCategory, MAX_FORM_PERSONS,
-    KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, MINI_FLAVOR_DEFAULT, miniFlavorParts,
+    KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, MINI_FLAVOR_DEFAULT, miniFlavorParts, KERST_PRODUCTS, kerstProduct,
   } from '../../lib/catalog';
   import AanvraagCalendar from './AanvraagCalendar.svelte';
   import Confetti from './Confetti.svelte';
   import { SITE, fullAddress, directionsUrl } from '../../config/site';
   import ImageDrop from './ImageDrop.svelte';
 
-  const DRAFT_KEY = 'sweetheart-aanvraag-draft-v2'; // v2: new cake sizes & flavours (nov 2026)
+  // form="kerst": the short Kerstcollectie form (KERST_PRODUCTS: only cookies or the pie, a
+  // quantity and optional notes). Which one /aanvraag shows is set in Admin → Instellingen.
+  let { form = 'standaard' }: { form?: 'standaard' | 'kerst' } = $props();
+  let isKerst = $derived(form === 'kerst');
+  // Products offered on step 1, in one shape for both forms
+  let PICKABLE = $derived(isKerst
+    ? KERST_PRODUCTS.map(p => ({ id: p.id as ProductId, name: p.name, tagline: p.tagline, image: p.image, icon: p.icon, from: `${formatEuro(p.price)} per ${p.unit === 'koekjes' ? 'koekje' : p.unit}` }))
+    : PRODUCTS);
+  const isPickable = (id: string) => PICKABLE.some(p => p.id === id);
+  // Separate drafts, so switching forms never mixes products of the other form
+  let DRAFT_KEY = $derived(isKerst ? 'sweetheart-kerst-draft-v1' : 'sweetheart-aanvraag-draft-v2'); // v2: new cake sizes & flavours (nov 2026)
   // Persons picker: − / + in steps of 2 (8 … 36); for 16–20 the customer also picks 1 or 2 layers
   const PERSON_STEPS = [...new Set(CAKE_SIZES.map(s => s.persons))];
   const sizesFor = (persons: number) => CAKE_SIZES.filter(s => s.persons === persons);
@@ -125,7 +135,7 @@
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
         const d = JSON.parse(raw);
-        if (Array.isArray(d.items)) items = d.items.filter((i: AanvraagItem) => validateItem(i).length === 0);
+        if (Array.isArray(d.items)) items = d.items.filter((i: AanvraagItem) => isPickable(i?.product) && validateItem(i).length === 0);
         if (d.contact) contact = { ...contact, ...d.contact };
         if (typeof d.message === 'string') message = d.message;
         if (typeof d.time === 'string') time = d.time;
@@ -137,7 +147,7 @@
 
     // Deep link from a collection page: /aanvraag?product=koekjes
     const wanted = new URLSearchParams(location.search).get('product') as ProductId | null;
-    if (wanted && PRODUCTS.some((p) => p.id === wanted) && items.length === 0) {
+    if (wanted && isPickable(wanted) && items.length === 0) {
       // /aanvraag?product=feesttaart&size=18-2lagen (from the price calculator on /tarieven)
       const size = new URLSearchParams(location.search).get('size');
       openEditor(wanted).then(() => {
@@ -201,6 +211,8 @@
 
   // ── Product editor ────────────────────────────────────────────────────
   function blankItem(product: ProductId): AanvraagItem {
+    const kerst = kerstProduct(product);
+    if (kerst) return { product, quantity: kerst.qty.min, allergies: '', message: '' };
     if (product === 'feesttaart') return { product, event: '', persons: CAKE_SIZES[0].value, flavor: CAKE_FLAVORS[0].value, topper: '', allergies: '', message: '' };
     if (product === 'koekjes') return { product, quantity: KOEKJES_QTY.min, flavor: KOEKJE_FLAVORS[0].value, allergies: '', message: '' };
     return { product, miniType: 'cupcakes', quantity: MINI_TYPES[0].min, flavor: MINI_FLAVOR_DEFAULT, allergies: '', message: '' };
@@ -252,9 +264,9 @@
 
   function stepQty(delta: number) {
     if (!editor) return;
-    const conf = editor.product === 'koekjes'
+    const conf = kerstProduct(editor.product)?.qty ?? (editor.product === 'koekjes'
       ? { min: KOEKJES_QTY.min, step: KOEKJES_QTY.step, max: KOEKJES_QTY.max }
-      : { ...MINI_TYPES.find((t) => t.value === editor!.miniType)!, max: MINI_MAX };
+      : { ...MINI_TYPES.find((t) => t.value === editor!.miniType)!, max: MINI_MAX });
     const next = (editor.quantity ?? conf.min) + delta * conf.step;
     editor.quantity = Math.max(conf.min, Math.min(conf.max, next));
   }
@@ -311,6 +323,7 @@
           return;
         }
         submitError = data.error || 'Er ging iets mis. Probeer het opnieuw.';
+        if (data.code === 'form_changed') clearDraft();
         return;
       }
       result = { orderId: data.orderId, total: data.total };
@@ -331,9 +344,20 @@
   }
 
   function productImage(id: string) {
-    return PRODUCTS.find((p) => p.id === id)?.image ?? '';
+    return PRODUCTS.find((p) => p.id === id)?.image ?? kerstProduct(id)?.image ?? '';
+  }
+  function kerstUnit(item: AanvraagItem) {
+    const k = kerstProduct(item.product)!;
+    return k.unit === 'taart' ? (item.quantity === 1 ? 'taart' : 'taarten') : k.unit;
+  }
+  function productIcon(id: string) {
+    return PRODUCTS.find((p) => p.id === id)?.icon ?? kerstProduct(id)?.icon ?? 'fa-gift';
   }
 </script>
+
+{#snippet thumb(src: string, icon: string, size: number)}
+  {#if src}<img {src} alt="" width={size} height={size} />{:else}<span class="thumb-icon" style="width:{size}px;height:{size}px" aria-hidden="true"><i class="fa-solid {icon}"></i></span>{/if}
+{/snippet}
 
 <div class="wizard" bind:this={root}>
   {#if result}
@@ -354,7 +378,7 @@
         <li><span>3</span><div><strong>Ophalen & smullen</strong><p>{formatDate(date)} om {time}, {fullAddress}.</p><a class="route" href={directionsUrl} target="_blank" rel="noopener"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Route plannen</a></div></li>
       </ol>
 
-      {#if !items.some((i) => i.image)}
+      {#if !isKerst && !items.some((i) => i.image)}
       <p class="success-hint">
         <i class="fa-solid fa-image" aria-hidden="true"></i>
         Heb je een inspiratiefoto? Mail die gerust naar
@@ -418,15 +442,20 @@
           {#if step === 0}
             <header class="panel-head">
               <p class="eyebrow">Stap 1 van 4</p>
-              <h2 id="step-title-0">Wat mag het zijn?</h2>
-              <p class="muted">Kies een product en stel het samen. Je kan tot {MAX_ITEMS} producten combineren.</p>
+              {#if isKerst}
+                <h2 id="step-title-0">Wat mag er op je kersttafel?</h2>
+                <p class="muted">Kies kerstkoekjes, de kersttaart of allebei, en hoeveel je er wil.</p>
+              {:else}
+                <h2 id="step-title-0">Wat mag het zijn?</h2>
+                <p class="muted">Kies een product en stel het samen. Je kan tot {MAX_ITEMS} producten combineren.</p>
+              {/if}
             </header>
 
             {#if items.length > 0}
               <ul class="cart" aria-label="Gekozen producten">
                 {#each items as item, i (i + item.product + JSON.stringify(item))}
                   <li class="cart-item" in:fly={{ y: 16, duration: 400 }} out:slide={{ duration: 250 }}>
-                    <img src={item.imagePreview || productImage(item.product)} alt="" width="56" height="56" />
+                    {@render thumb(item.imagePreview || productImage(item.product), productIcon(item.product), 56)}
                     <div class="cart-info">
                       <strong>{productName(item.product)}</strong>
                       <span>{itemSummary(item) || 'Standaard'}</span>
@@ -449,7 +478,7 @@
               <!-- Product editor -->
               <div id="item-editor" class="editor" in:fly={{ y: 24, duration: 450, easing: cubicOut }}>
                 <div class="editor-head">
-                  <img src={productImage(editor.product)} alt="" width="64" height="64" />
+                  {@render thumb(productImage(editor.product), productIcon(editor.product), 64)}
                   <div>
                     <p class="eyebrow">{editingIndex === null ? 'Nieuw product' : 'Product bewerken'}</p>
                     <h3>{productName(editor.product)}</h3>
@@ -525,7 +554,7 @@
                       <button type="button" aria-label="Minder" onclick={() => stepQty(-1)}><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
                       <output aria-live="polite">
                         {#key editor.quantity}<span in:fly={{ y: -10, duration: 250 }}>{editor.quantity}</span>{/key}
-                        <small>{editor.product === 'koekjes' ? 'koekjes' : optionLabel(MINI_TYPES, editor.miniType).toLowerCase()}</small>
+                        <small>{kerstProduct(editor.product) ? kerstUnit(editor) : editor.product === 'koekjes' ? 'koekjes' : optionLabel(MINI_TYPES, editor.miniType).toLowerCase()}</small>
                       </output>
                       <button type="button" aria-label="Meer" onclick={() => stepQty(1)}><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                     </div>
@@ -565,7 +594,7 @@
                   <p class="hint flavor-desc">{cakeFlavor(editor.flavor || BASE_FLAVOR)?.description}</p>
                   {/if}
                 </fieldset>
-                {:else}
+                {:else if !kerstProduct(editor.product)}
                 <fieldset class="field">
                   <legend>Smaak</legend>
                   {#if editor.product === 'koekjes'}
@@ -588,10 +617,12 @@
                 </fieldset>
                 {/if}
 
+                {#if !kerstProduct(editor.product)}
                 <div class="field">
                   <span class="legend">Voorbeeldfoto <small>(optioneel — bv. een inspiratiebeeld of thema)</small></span>
                   <ImageDrop bind:key={editor.image} bind:preview={editor.imagePreview} bind:busy={photoBusy} />
                 </div>
+                {/if}
 
                 <div class="grid-2">
                   <label class="field">
@@ -600,8 +631,8 @@
                     <small class="hint">Mogelijk: lactose-intolerantie of koemelkallergie, notenallergie en glutenvrij (niet geschikt voor coeliakiepatiënten). Let op: alles kan sporen van gluten, noten en zuivel bevatten.</small>
                   </label>
                   <label class="field">
-                    <span class="legend">Wensen & thema <small>(optioneel)</small></span>
-                    <textarea rows="2" maxlength="1000" placeholder="bv. naam op de taart, kleuren, thema…" bind:value={editor.message}></textarea>
+                    <span class="legend">{isKerst ? 'Opmerkingen' : 'Wensen & thema'} <small>(optioneel)</small></span>
+                    <textarea rows="2" maxlength="1000" placeholder={isKerst ? 'bv. een vraag of extra wens' : 'bv. naam op de taart, kleuren, thema…'} bind:value={editor.message}></textarea>
                   </label>
                 </div>
 
@@ -617,9 +648,9 @@
             {:else if items.length < MAX_ITEMS}
               <p class="choose-label">{items.length ? 'Nog iets toevoegen?' : 'Kies je product'}</p>
               <div class="product-grid" class:needs-attention={stepAttempted && items.length === 0} tabindex="-1">
-                {#each PRODUCTS as p, i}
+                {#each PICKABLE as p, i}
                   <button type="button" class="product" onclick={() => openEditor(p.id)} in:fly={{ y: 30, duration: 500, delay: 80 * i, easing: cubicOut }}>
-                    <span class="product-img"><img src={p.image} alt="" loading="lazy" /></span>
+                    <span class="product-img">{#if p.image}<img src={p.image} alt="" loading="lazy" />{:else}<i class="fa-solid {p.icon} product-icon" aria-hidden="true"></i>{/if}</span>
                     <span class="product-body">
                       <strong>{p.name}</strong>
                       <span>{p.tagline}</span>
@@ -732,7 +763,7 @@
                 <ul class="review-items">
                   {#each items as item}
                     <li>
-                      <img src={item.imagePreview || productImage(item.product)} alt="" width="44" height="44" />
+                      {@render thumb(item.imagePreview || productImage(item.product), productIcon(item.product), 44)}
                       <div>
                         <strong>{productName(item.product)}</strong>
                         <span>{itemSummary(item)}</span>
@@ -846,6 +877,9 @@
   .product:focus-visible { transform: translateY(-6px); border-color: var(--pink); box-shadow: 0 18px 40px -18px rgba(212,90,106,0.45); }
   .product:active { transform: scale(0.98); border-color: var(--pink); transition-duration: 100ms; }
   .product-img { aspect-ratio: 4 / 3; overflow: hidden; background: var(--blush); }
+  .product-icon, .thumb-icon { display: grid; place-items: center; color: var(--color-primary-dark); background: linear-gradient(150deg, #fff5f7, var(--blush)); }
+  .product-icon { width: 100%; height: 100%; font-size: 2.6rem; }
+  .thumb-icon { border-radius: 0.7rem; flex-shrink: 0; font-size: 1.2rem; }
   .product-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease-out-expo); }
   .product-body { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.9rem 1rem 1.1rem; }
   .product-body strong { font-size: 1.05rem; }

@@ -188,12 +188,12 @@ export async function getAvailability(startDate: string | null, endDate: string 
     }
   }
 
-  // Extract blocked dates from overrides (mode = 'geblokkeerd')
+  // Days closed by hand: blocked, or marked as full
   const blockedDates = Object.entries(overrides)
-    .filter(([, v]) => v.mode === 'geblokkeerd')
+    .filter(([, v]) => v.mode === 'geblokkeerd' || v.mode === 'vol')
     .map(([date, v]) => ({
       date,
-      reason: v.reason || 'Geblokkeerd',
+      reason: v.reason || (v.mode === 'vol' ? 'Vol' : 'Geblokkeerd'),
       max_orders: v.max_orders,
     }));
 
@@ -207,6 +207,20 @@ export async function getAvailability(startDate: string | null, endDate: string 
     },
     availability,
   };
+}
+
+/** Close one day for pickups (admin calendar). */
+export async function blockDate(date: string): Promise<void> {
+  await d1Query(
+    `INSERT INTO availability_days (date, mode, max_orders, reason) VALUES (?, 'geblokkeerd', 3, NULL)
+     ON CONFLICT(date) DO UPDATE SET mode = 'geblokkeerd', reason = NULL`,
+    [date]
+  );
+}
+
+/** Undo a block: the day follows the normal weekly schedule again. */
+export async function unblockDate(date: string): Promise<void> {
+  await d1Query("DELETE FROM availability_days WHERE date = ? AND mode IN ('geblokkeerd', 'vol')", [date]);
 }
 
 /** Availability of one specific date — used to validate incoming aanvragen. */
