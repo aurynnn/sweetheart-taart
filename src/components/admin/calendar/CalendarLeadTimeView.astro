@@ -10,7 +10,7 @@ const { leadTimeDays = 0 } = Astro.props;
   </div>
 
   <div class="stepper-row">
-    <button class="stepper-btn minus" onclick="changeLeadTime(-1)" aria-label="Verlagen">
+    <button class="stepper-btn minus" type="button" data-step-for="leadTimeDays" data-step="-1" aria-label="Verlagen">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>
@@ -23,12 +23,12 @@ const { leadTimeDays = 0 } = Astro.props;
         value={leadTimeDays}
         min="0"
         max="60"
-        onchange="syncLeadTimeDisplay()"
+        autocomplete="off"
       />
       <span class="stepper-label">dagen</span>
     </div>
 
-    <button class="stepper-btn plus" onclick="changeLeadTime(1)" aria-label="Verhogen">
+    <button class="stepper-btn plus" type="button" data-step-for="leadTimeDays" data-step="1" aria-label="Verhogen">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -42,33 +42,6 @@ const { leadTimeDays = 0 } = Astro.props;
       : `De eerstvolgende beschikbare datum is over ${leadTimeDays} dag${leadTimeDays === 1 ? '' : 'en'}.`}
   </p>
 </div>
-
-<script is:inline>
-  function changeLeadTime(delta) {
-    var input = document.getElementById('leadTimeDays');
-    if (!input) return;
-    var val = parseInt(input.value) || 0;
-    var newVal = Math.min(60, Math.max(0, val + delta));
-    input.value = String(newVal);
-    syncLeadTimeDisplay();
-  }
-
-  function syncLeadTimeDisplay() {
-    var input = document.getElementById('leadTimeDays');
-    if (!input) return;
-    var val = parseInt(input.value) || 0;
-    var hint = document.getElementById('leadTimeHint');
-    if (!hint) return;
-    if (val === 0) {
-      hint.textContent = 'Uitgeschakeld — klanten kunnen voor elke datum bestellen.';
-    } else {
-      hint.textContent = 'De eerstvolgende beschikbare datum is over ' + val + ' dag' + (val === 1 ? '' : 'en') + '.';
-    }
-  }
-
-  // Sync display on page load
-  syncLeadTimeDisplay();
-</script>
 
 <style>
   .lead-time-section {

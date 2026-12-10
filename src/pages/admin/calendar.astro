@@ -4,13 +4,12 @@ import CalendarHeader from '../../components/admin/calendar/CalendarHeader.astro
 import CalendarAlerts from '../../components/admin/calendar/CalendarAlerts.astro';
 import CalendarTabs from '../../components/admin/calendar/CalendarTabs.astro';
 import CalendarMonthView from '../../components/admin/calendar/CalendarMonthView.astro';
-import CalendarBlockView from '../../components/admin/calendar/CalendarBlockView.astro';
 import CalendarConnection from '../../components/admin/calendar/CalendarConnection.astro';
 import { getConnection, googleConfigured } from '../../lib/googleCalendar';
 import { getFeedToken } from '../../lib/calendarFeed';
 import CalendarHoursView from '../../components/admin/calendar/CalendarHoursView.astro';
 import PickupTimesEditor from '../../components/admin/pickup/PickupTimesEditor.svelte';
-import { d1Query } from '../../lib/d1';
+import { getWorkSettings } from '../../lib/workSettings';
 
 const url = Astro.url;
 const connected = url.searchParams.get('connected') === 'true';
@@ -22,25 +21,11 @@ const feedReset = url.searchParams.get('feedReset') === 'true';
 const calendarConnection = await getConnection();
 const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t}.ics`).catch(() => null);
 
-// Defaults; lead time and pickup times come from D1 below
-function loadSettings() {
-  return { maxOrdersPerDay: 3, recurringUnavailableDays: [0], availableDays: [1, 2, 3, 4, 5, 6] };
-}
-
-// Load leadTimeDays from D1
-async function loadLeadTimeDays() {
-  try {
-    const res = await d1Query("SELECT value FROM app_settings WHERE key = 'lead_time_days'");
-    if (res.results?.[0]?.value) {
-      return parseInt(res.results[0].value as string, 10) || 0;
-    }
-  } catch { /* D1 may not have the table yet */ }
-  return 0;
-}
-
-const baseSettings = loadSettings();
-const leadTimeDays = await loadLeadTimeDays();
-const settings = { ...baseSettings, leadTimeDays };
+// Always what is stored; null (never made-up defaults) when the database can't be read
+const workSettings = await getWorkSettings().catch((err) => {
+  console.error('[admin/calendar] work settings:', err);
+  return null;
+});
 ---
 
 <AdminLayout title="Beschikbaarheid">
@@ -49,8 +34,7 @@ const settings = { ...baseSettings, leadTimeDays };
   <CalendarConnection connection={calendarConnection} configured={googleConfigured()} feedUrl={feedUrl} />
   <CalendarTabs />
   <CalendarMonthView />
-  <CalendarBlockView />
-  <CalendarHoursView maxOrdersPerDay={settings.maxOrdersPerDay} availableDays={settings.availableDays} leadTimeDays={settings.leadTimeDays ?? 0} />
+  <CalendarHoursView settings={workSettings} />
   <div class="tab-content" id="tab-ophaal">
     <PickupTimesEditor client:load />
   </div>
@@ -222,71 +206,57 @@ const settings = { ...baseSettings, leadTimeDays };
   }
 
   .day-cell {
-    min-height: 60px;
-    padding: 0.5rem;
-    border-right: 1px solid #f1f5f9;
-  }
-
-  .day-cell:last-child {
-    border-right: none;
-  }
-
-  .day-cell.empty {
-    background: #f8fafc;
-  }
-
-  .day-cell.available {
-    background: #f0fdf4;
-  }
-
-  .day-cell.limited {
-    background: #fef3c7;
-  }
-
-  .day-cell.full {
-    background: #fef2f2;
-  }
-
-  .day-content {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 0.25rem;
-  }
-
-  .day-number {
-    font-size: 0.875rem;
-    font-weight: 600;
+    min-width: 0;
+    min-height: 64px;
+    padding: 0.5rem;
+    border: 0;
+    border-right: 1px solid #f1f5f9;
+    background: white;
+    font: inherit;
+    text-align: left;
     color: #1e293b;
+    transition: background 0.15s, box-shadow 0.15s;
   }
 
-  .day-status {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+  .day-cell:last-child { border-right: none; }
+  .day-cell.empty { background: #f8fafc; }
+  .day-cell.available { background: #f0fdf4; }
+  .day-cell.limited { background: #fef3c7; }
+  .day-cell.full { background: #ffedd5; }
+  .day-cell.closed { background: #f1f5f9; color: #94a3b8; }
+  .day-cell.blocked {
+    background: repeating-linear-gradient(135deg, #fecaca 0 8px, #fee2e2 8px 16px);
+    color: #991b1b;
   }
+  .day-cell.blocked .day-number { text-decoration: line-through; }
+  button.day-cell:not(:disabled) { cursor: pointer; }
+  button.day-cell:not(:disabled):hover { box-shadow: inset 0 0 0 2px #E8788A; }
+  button.day-cell:focus-visible { outline: none; box-shadow: inset 0 0 0 3px #be123c; }
+  .day-cell.is-saving { opacity: 0.5; cursor: progress; }
 
-  .status-bar {
-    flex: 1;
-    height: 4px;
-    background: #e2e8f0;
-    border-radius: 2px;
-    overflow: hidden;
-  }
+  .day-number { font-size: 0.875rem; font-weight: 600; }
+  .status-text { display: flex; flex-wrap: wrap; column-gap: 0.5rem; font-size: 0.6875rem; color: #64748b; }
+  .blocked .status-text, .full .status-text { color: inherit; font-weight: 600; }
+  .month-hint, .month-status { margin: 0 0 0.75rem; font-size: 0.875rem; color: #64748b; }
+  .month-status { min-height: 1.25em; color: #166534; }
+  .month-status.is-error { color: #b91c1c; }
+  .nav-btn:disabled { opacity: 0.35; cursor: default; }
 
-  .status-fill {
-    height: 100%;
-    background: #22c55e;
-    transition: width 0.3s;
-  }
-
-  .status-text {
-    font-size: 0.625rem;
-    color: #64748b;
+  @media (max-width: 640px) {
+    .month-overview { padding: 1rem; }
+    .day-cell { min-height: 54px; padding: 0.35rem; }
+    /* No room for words: the colour and stripes (see the legend) tell the state */
+    .day-cell .state-label { display: none; }
   }
 
   .month-legend {
     display: flex;
-    gap: 1.5rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
     margin-top: 1rem;
     padding-top: 1rem;
     border-top: 1px solid #f1f5f9;
@@ -318,78 +288,8 @@ const settings = { ...baseSettings, leadTimeDays };
     background: #ef4444;
   }
 
-  /* Block Section */
-  .block-section {
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-radius: 1rem;
-    padding: 1.5rem;
-  }
-
-  .block-section h3 {
-    margin: 0 0 0.5rem 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-  }
-
-  .block-section > p {
-    margin: 0 0 1.5rem 0;
-    color: #64748b;
-    font-size: 0.875rem;
-  }
-
-  .block-calendar {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 2rem;
-  }
-
-  .blocked-list h4 {
-    margin: 0 0 1rem 0;
-    font-size: 1rem;
-    font-weight: 600;
-  }
-
-  .blocked-items {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .blocked-item {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.75rem 1rem;
-    background: #fef2f2;
-    border-radius: 0.5rem;
-  }
-
-  .blocked-date {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-width: 140px;
-  }
-
-  .blocked-day {
-    width: 2rem;
-    height: 2rem;
-    background: #fee2e2;
-    border-radius: 0.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #dc2626;
-  }
-
-  .blocked-reason {
-    flex: 1;
-    font-size: 0.875rem;
-    color: #64748b;
-  }
+  .dot.orange { background: #f97316; }
+  .dot.grey { background: #94a3b8; }
 
   /* Hours Section */
   .hours-section {
@@ -580,15 +480,6 @@ const settings = { ...baseSettings, leadTimeDays };
     border-color: #E8788A;
   }
 
-  .block-form {
-    margin-bottom: 2rem;
-  }
-
-  .block-buttons {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
 </style>
 
 <script is:inline>
@@ -599,136 +490,10 @@ const settings = { ...baseSettings, leadTimeDays };
     if (btn) btn.classList.add('active');
     var content = document.getElementById('tab-' + tab);
     if (content) content.classList.add('active');
-    // Ophaalmomenten has its own save bar; the header button saves the other tabs
-    var actions = document.getElementById('calendarSaveActions');
-    if (actions) actions.style.visibility = tab === 'ophaal' ? 'hidden' : '';
   }
 
   // Deep link, e.g. /admin/calendar#ophaal
   if (location.hash && document.getElementById('tab-' + location.hash.slice(1))) {
     switchTab(location.hash.slice(1));
   }
-
-  function adjustMaxOrders(delta) {
-    var input = document.getElementById('maxOrders');
-    if (input) {
-      var newVal = Math.min(20, Math.max(1, parseInt(input.value) + delta));
-      input.value = String(newVal);
-    }
-  }
-
-  function toggleDay(cb) {
-    var tgl = cb.closest ? cb.closest('.day-toggle') : null;
-    if (tgl) tgl.classList.toggle('active', cb.checked);
-  }
-
-  function removeBlockedDate(btn) {
-    var item = btn.closest('.blocked-item');
-    if (item) item.remove();
-  }
-
-  function saveSettings() {
-    var maxOrdersEl = document.getElementById('maxOrders');
-    var maxOrders = maxOrdersEl ? parseInt(maxOrdersEl.value) : 3;
-    var leadTimeEl = document.getElementById('leadTimeDays');
-    var leadTimeDays = leadTimeEl ? parseInt(leadTimeEl.value) || 0 : 0;
-    var workDaysInput = document.getElementById('work-days-input');
-    var availableDays = workDaysInput ? JSON.parse(workDaysInput.value) : (window._selectedWorkDays || [1,2,3,4,5,6]);
-    if (!workDaysInput) {
-      window._selectedWorkDays = availableDays;
-    }
-    // Collect newly blocked dates from the picker
-    var blockDateInput = document.getElementById('block-date');
-    var newBlockedDates = [];
-    if (blockDateInput && blockDateInput.value && blockDateInput.value !== '[]') {
-      try { newBlockedDates = JSON.parse(blockDateInput.value); } catch(e) {}
-    }
-    // Collect dates removed via Verwijder (locally staged, committed on Opslaan)
-    var removedBlockedDates = Array.from(window._removedBlockedDates || []);
-    var btn = document.querySelector('.header-actions .btn-primary');
-    var orig = btn ? btn.textContent.trim() : '';
-    if (btn) { btn.textContent = 'Bezig...'; btn.disabled = true; }
-    fetch('/api/availability', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        maxOrdersPerDay: maxOrders,
-        leadTimeDays: leadTimeDays,
-        availableDays: availableDays,
-        newBlockedDates: newBlockedDates,
-        removedBlockedDates: removedBlockedDates
-      })
-    }).then(function(res){
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function(data){
-      if (data.success) {
-        if (btn) { btn.textContent = '✓ Opgeslagen!'; btn.style.background = '#16a34a'; btn.disabled = false; }
-        setTimeout(function(){ if(btn){btn.textContent=orig;btn.style.background='';} }, 2500);
-        // Clear the picker selection
-        if (typeof clearSelectedDatesblock_date === 'function') clearSelectedDatesblock_date();
-        // Clear removed dates staging and reload from DB
-        window._removedBlockedDates = new Set();
-        // Reload blocked dates list and refresh calendar
-        if (typeof loadBlockedDates === 'function') loadBlockedDates();
-        loadAvailability();
-      } else {
-        if (btn) { btn.textContent = orig; btn.style.background = ''; btn.disabled = false; }
-        alert('Fout bij opslaan: ' + (data.error || 'onbekend'));
-      }
-    }).catch(function(e){
-      console.error('saveSettings error:', e);
-      if (btn) { btn.textContent = orig; btn.style.background = ''; btn.disabled = false; }
-      alert('Fout bij opslaan. Controleer de console voor details.');
-    });
-  }
-
-  function addBlockedDateLocal() {
-    var inp = document.getElementById('block-reason');
-    var status = document.getElementById('block-status');
-    if (!inp || !inp.value) { if (status) status.textContent = 'Vul een reden in.'; return; }
-    var list = document.getElementById('blocked-dates-list');
-    if (list) {
-      var item = document.createElement('div');
-      item.className = 'blocked-item';
-      item.innerHTML = '<div class="blocked-date"><span class="blocked-day">Nieuw</span><span>Vandaag</span></div><div class="blocked-reason">' + inp.value + '</div><button class="btn btn-sm btn-secondary" onclick="removeBlockedDate(this)">Verwijder</button>';
-      list.appendChild(item);
-      inp.value = '';
-      if (status) status.textContent = 'Datum toegevoegd (lokaal).';
-    }
-  }
-
-  // Format date as YYYY-MM-DD in local time
-  function toLocalDateStr(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-  async function loadAvailability() {
-    try {
-      var today = new Date();
-      var endDate = new Date(today.getFullYear(), today.getMonth() + 2, 0);
-      var resp = await fetch('/api/availability?startDate=' + toLocalDateStr(today) + '&endDate=' + toLocalDateStr(endDate) + '&_=' + Date.now());
-      var data = await resp.json();
-      if (data.availability) {
-        data.availability.forEach(function(slot) {
-          // Match by full date string, not day number
-          var dayContent = document.querySelector('[data-date="' + slot.date + '"]');
-          if (dayContent) {
-            var bar = dayContent.querySelector('.status-fill');
-            var text = dayContent.querySelector('.status-text');
-            var cell = dayContent.closest('.day-cell');
-            if (bar && text && cell) {
-              var pct = (slot.orders / slot.maxOrders) * 100;
-              bar.style.width = pct + '%';
-              text.textContent = slot.orders + '/' + slot.maxOrders;
-              cell.classList.remove('available','limited','full');
-              if (!slot.available) cell.classList.add('full');
-              else if (slot.remaining <= 1) cell.classList.add('limited');
-              else cell.classList.add('available');
-            }
-          }
-        });
-      }
-    } catch(e) { console.log('Could not load availability:', e); }
-  }
-  loadAvailability();
 </script>

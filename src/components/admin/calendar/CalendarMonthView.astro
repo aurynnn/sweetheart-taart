@@ -1,221 +1,176 @@
 ---
-// CalendarMonthView.astro — Tab 1: month overview calendar grid
-
-const today = new Date();
-const currentYear = today.getFullYear();
-const currentMonth = today.getMonth();
-const monthNames = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
-
-function getMonthWeeks(year: number, month: number) {
-  // Use LOCAL dates throughout — consistent with the rest of the app (API, picker, etc.)
-  // Avoids UTC timezone off-by-one where UTC date differs from local date
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  const daysInMonth = lastDay.getDate();
-  // Monday-first: Sunday (0) becomes 6, Monday (1) becomes 0, etc.
-  let startDay = firstDay.getDay() - 1;
-  if (startDay < 0) startDay = 6;
-
-  const weeks: { day: number | null; dateStr: string | null }[][] = [];
-  let currentWeek: { day: number | null; dateStr: string | null }[] = [];
-
-  for (let i = 0; i < startDay; i++) {
-    currentWeek.push({ day: null, dateStr: null });
-  }
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    // Format as local YYYY-MM-DD to avoid UTC off-by-one
-    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    currentWeek.push({ day, dateStr });
-    if (currentWeek.length === 7) {
-      weeks.push(currentWeek);
-      currentWeek = [];
-    }
-  }
-
-  if (currentWeek.length > 0) {
-    while (currentWeek.length < 7) currentWeek.push({ day: null, dateStr: null });
-    weeks.push(currentWeek);
-  }
-
-  return weeks;
-}
-
-const weeks = getMonthWeeks(currentYear, currentMonth);
+// CalendarMonthView.astro — Tab 1: month overview. Clicking a day blocks it, clicking again
+// unblocks it; every click is saved right away (POST /admin/api/block-date).
+import { todayIso } from '../../../lib/dates';
 ---
 
 <div class="tab-content active" id="tab-maand">
   <div class="month-overview">
     <div class="month-header">
-      <h3>{monthNames[currentMonth]} {currentYear}</h3>
+      <h3 id="month-title"></h3>
       <div class="month-nav">
-        <button class="nav-btn" id="prev-month">
+        <button type="button" class="nav-btn" id="prev-month" aria-label="Vorige maand">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
         </button>
-        <button class="nav-btn" id="next-month">
+        <button type="button" class="nav-btn" id="next-month" aria-label="Volgende maand">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
         </button>
       </div>
     </div>
+    <p class="month-hint">Klik op een dag om die te blokkeren. Klik nog eens om de dag weer vrij te geven. Wordt meteen bewaard.</p>
+    <p class="month-status" id="month-status" role="status" aria-live="polite"></p>
 
     <div class="calendar-grid">
       <div class="day-headers">
         <span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span>
       </div>
-      <div class="days-grid" id="availability-calendar">
-        {weeks.map((week) => (
-          <div class="week-row">
-            {week.map((cell) => (
-              <div class={`day-cell ${cell.day === null ? 'empty' : ''}`}>
-                {cell.day !== null && (
-                  <div class="day-content" data-date={cell.dateStr}>
-                    <span class="day-number">{cell.day}</span>
-                    <div class="day-status">
-                      <div class="status-bar">
-                        <div class="status-fill" style="width: 0%"></div>
-                      </div>
-                      <span class="status-text">0/3</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+      <div class="days-grid" id="availability-calendar" data-today={todayIso()}></div>
     </div>
 
     <div class="month-legend">
-      <div class="legend-item">
-        <span class="dot green"></span>
-        <span>Beschikbaar</span>
-      </div>
-      <div class="legend-item">
-        <span class="dot yellow"></span>
-        <span>Beperkt</span>
-      </div>
-      <div class="legend-item">
-        <span class="dot red"></span>
-        <span>Vol</span>
-      </div>
+      <div class="legend-item"><span class="dot green"></span><span>Beschikbaar</span></div>
+      <div class="legend-item"><span class="dot yellow"></span><span>Nog 1 plaats</span></div>
+      <div class="legend-item"><span class="dot orange"></span><span>Volzet</span></div>
+      <div class="legend-item"><span class="dot red"></span><span>Geblokkeerd</span></div>
+      <div class="legend-item"><span class="dot grey"></span><span>Gesloten</span></div>
     </div>
   </div>
-
-<script is:inline>
-(function() {
-  var monthNames = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
-  var now = new Date();
-  var calYear = now.getFullYear();
-  var calMonth = now.getMonth();
-  var titleEl = document.querySelector('.month-header h3');
-  var prevBtn = document.getElementById('prev-month');
-  var nextBtn = document.getElementById('next-month');
-  var gridEl = document.getElementById('availability-calendar');
-  function toLocalDateStr(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-  function getMonthWeeks(year, month) {
-    var firstDay = new Date(year, month, 1);
-    var lastDay = new Date(year, month + 1, 0);
-    var daysInMonth = lastDay.getDate();
-    var startDay = firstDay.getDay() - 1;
-    if (startDay < 0) startDay = 6;
-    var weeks = [];
-    var currentWeek = [];
-    for (var i = 0; i < startDay; i++) currentWeek.push({ day: null, dateStr: null });
-    for (var day = 1; day <= daysInMonth; day++) {
-      var dateStr = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-      currentWeek.push({ day: day, dateStr: dateStr });
-      if (currentWeek.length === 7) { weeks.push(currentWeek); currentWeek = []; }
-    }
-    if (currentWeek.length > 0) {
-      while (currentWeek.length < 7) currentWeek.push({ day: null, dateStr: null });
-      weeks.push(currentWeek);
-    }
-    return weeks;
-  }
-  function renderCalendarGrid() {
-    var weeks = getMonthWeeks(calYear, calMonth);
-    var html = '';
-    for (var w = 0; w < weeks.length; w++) {
-      var week = weeks[w];
-      html += '<div class="week-row">';
-      for (var d = 0; d < week.length; d++) {
-        var cell = week[d];
-        if (cell.day === null) {
-          html += '<div class="day-cell empty"></div>';
-        } else {
-          html += '<div class="day-cell">' +
-            '<div class="day-content" data-date="' + cell.dateStr + '">' +
-            '<span class="day-number">' + cell.day + '</span>' +
-            '<div class="day-status">' +
-            '<div class="status-bar"><div class="status-fill" style="width:0%"></div></div>' +
-            '<span class="status-text">0/3</span>' +
-            '</div></div></div>';
-        }
-      }
-      html += '</div>';
-    }
-    var headers = gridEl.querySelector('.day-headers');
-    gridEl.innerHTML = headers ? headers.outerHTML + html : html;
-  }
-  function updateTitle() { if (titleEl) titleEl.textContent = monthNames[calMonth] + ' ' + calYear; }
-  function updatePrevButton() {
-    if (!prevBtn) return;
-    var now = new Date();
-    prevBtn.disabled = (calYear === now.getFullYear() && calMonth === now.getMonth());
-  }
-  function loadMonthAvailability() {
-    var startDate = new Date(calYear, calMonth, 1);
-    var endDate = new Date(calYear, calMonth + 1, 0);
-    var startStr = toLocalDateStr(startDate);
-    var endStr = toLocalDateStr(endDate);
-    fetch('/api/availability?startDate=' + startStr + '&endDate=' + endStr + '&_=' + Date.now())
-      .then(function(resp) { return resp.json(); })
-      .then(function(data) {
-        if (!data.availability) return;
-        data.availability.forEach(function(slot) {
-          var dayContent = gridEl.querySelector('[data-date="' + slot.date + '"]');
-          if (!dayContent) return;
-          var bar = dayContent.querySelector('.status-fill');
-          var text = dayContent.querySelector('.status-text');
-          var cell = dayContent.closest('.day-cell');
-          if (!bar || !text || !cell) return;
-          var pct = (slot.orders / slot.maxOrders) * 100;
-          bar.style.width = pct + '%';
-          text.textContent = slot.orders + '/' + slot.maxOrders;
-          cell.classList.remove('available', 'limited', 'full');
-          if (!slot.available) cell.classList.add('full');
-          else if (slot.remaining <= 1) cell.classList.add('limited');
-          else cell.classList.add('available');
-        });
-      })
-      .catch(function(e) { console.log('Could not load availability:', e); });
-  }
-  prevBtn && prevBtn.addEventListener('click', function() {
-    var now = new Date();
-    if (calYear === now.getFullYear() && calMonth === now.getMonth()) return;
-    calMonth--;
-    if (calMonth < 0) { calMonth = 11; calYear--; }
-    updateTitle();
-    updatePrevButton();
-    renderCalendarGrid();
-    loadMonthAvailability();
-  });
-  nextBtn && nextBtn.addEventListener('click', function() {
-    calMonth++;
-    if (calMonth > 11) { calMonth = 0; calYear++; }
-    updateTitle();
-    updatePrevButton();
-    renderCalendarGrid();
-    loadMonthAvailability();
-  });
-  updatePrevButton();
-})();
-</script>
-
 </div>
+
+<script>
+  import { formatDate } from '../../../lib/dates';
+
+  interface Slot { date: string; available: boolean; orders: number; maxOrders: number; remaining: number; reason?: string }
+
+  const MONTHS = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
+  const STATES = ['available', 'limited', 'full', 'blocked', 'closed'];
+  const grid = document.getElementById('availability-calendar')!;
+  const title = document.getElementById('month-title')!;
+  const status = document.getElementById('month-status')!;
+  const prev = document.getElementById('prev-month') as HTMLButtonElement;
+  const today = grid.dataset.today!;
+  let [year, month] = today.split('-').map(Number); // month: 1–12
+  let loadId = 0; // only the newest load may paint the grid
+  const saving = new Set<string>(); // dates with a click still being saved
+
+  const iso = (day: number) => `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const daysInMonth = () => new Date(year, month, 0).getDate();
+  const dayButton = (date: string) => grid.querySelector<HTMLButtonElement>(`[data-date="${date}"]`);
+
+  function say(text: string, isError = false) {
+    status.textContent = text;
+    status.classList.toggle('is-error', isError);
+  }
+
+  function render() {
+    title.textContent = `${MONTHS[month - 1]} ${year}`;
+    prev.disabled = iso(1).slice(0, 7) <= today.slice(0, 7);
+    const lead = (new Date(year, month - 1, 1).getDay() + 6) % 7; // Monday first
+    const cells = Array.from({ length: Math.ceil((lead + daysInMonth()) / 7) * 7 }, (_, i) => {
+      const day = i - lead + 1;
+      if (day < 1 || day > daysInMonth()) return '<div class="day-cell empty"></div>';
+      // Disabled until its status is known, so a click never works from a guess
+      return `<button type="button" class="day-cell" data-date="${iso(day)}" disabled><span class="day-number">${day}</span><span class="status-text"></span></button>`;
+    });
+    grid.innerHTML = '';
+    for (let i = 0; i < cells.length; i += 7) {
+      grid.insertAdjacentHTML('beforeend', `<div class="week-row">${cells.slice(i, i + 7).join('')}</div>`);
+    }
+  }
+
+  function paint(slot: Slot, blocked: boolean) {
+    const btn = dayButton(slot.date);
+    if (!btn) return;
+    const past = slot.date < today;
+    const state = past ? 'closed'
+      : blocked ? 'blocked'
+      : slot.orders >= slot.maxOrders ? 'full'
+      : !slot.available ? 'closed'
+      : slot.remaining <= 1 ? 'limited' : 'available';
+    const label = { available: '', limited: '', full: 'Volzet', blocked: 'Geblokkeerd', closed: past ? '' : 'Gesloten' }[state];
+    btn.classList.remove(...STATES);
+    btn.classList.add(state);
+    btn.disabled = past || saving.has(slot.date);
+    btn.setAttribute('aria-pressed', String(blocked));
+    const count = `${slot.orders}/${slot.maxOrders}`;
+    btn.querySelector('.status-text')!.innerHTML =
+      (label ? `<span class="state-label">${label}</span>` : '') +
+      (state === 'closed' && !slot.orders ? '' : `<span class="order-count">${count}</span>`);
+    btn.setAttribute('aria-label', `${formatDate(slot.date)}: ${label || slot.reason || 'beschikbaar'}, ${count} bestellingen`);
+    btn.title = past ? '' : blocked ? 'Klik om vrij te geven' : `${state === 'closed' && slot.reason ? `${slot.reason}. ` : ''}Klik om te blokkeren`;
+  }
+
+  async function load() {
+    const id = ++loadId;
+    try {
+      const res = await fetch(`/api/availability?startDate=${iso(1)}&endDate=${iso(daysInMonth())}&_=${Date.now()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (id !== loadId) return;
+      const blocked = new Set<string>(data.settings.blockedDates.map((b: { date: string }) => b.date));
+      for (const slot of data.availability as Slot[]) {
+        if (!saving.has(slot.date)) paint(slot, blocked.has(slot.date));
+      }
+    } catch (err) {
+      console.error('Could not load availability:', err);
+      if (id === loadId) say('De kalender kon niet geladen worden. Vernieuw de pagina.', true);
+    }
+  }
+
+  grid.addEventListener('click', async (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-date]');
+    if (!btn || btn.disabled) return;
+    const date = btn.dataset.date!;
+    const block = btn.getAttribute('aria-pressed') !== 'true';
+    saving.add(date);
+    btn.disabled = true;
+    btn.classList.add('is-saving');
+    let ok = false;
+    try {
+      const res = await fetch('/admin/api/block-date', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date, blocked: block }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || `HTTP ${res.status}`);
+      ok = true;
+      say(`✓ ${formatDate(date)} is ${block ? 'geblokkeerd' : 'weer vrijgegeven'}.`);
+    } catch (err) {
+      say(`Niet bewaard: ${(err as Error).message}`, true);
+    }
+    saving.delete(date);
+    const current = dayButton(date); // gone when the admin moved to another month
+    if (current) {
+      current.classList.remove('is-saving');
+      current.disabled = false;
+      if (ok) {
+        current.classList.remove(...STATES);
+        current.classList.add(block ? 'blocked' : 'available');
+        current.setAttribute('aria-pressed', String(block));
+      }
+      if (document.activeElement === document.body) current.focus({ preventScroll: true });
+    }
+    load();
+  });
+
+  function shift(delta: number) {
+    const d = new Date(year, month - 1 + delta, 1);
+    year = d.getFullYear();
+    month = d.getMonth() + 1;
+    say('');
+    render();
+    load();
+  }
+  prev.addEventListener('click', () => shift(-1));
+  document.getElementById('next-month')!.addEventListener('click', () => shift(1));
+  // Saving the Werkuren tab changes which days are open
+  window.addEventListener('availability-changed', load);
+
+  render();
+  load();
+</script>

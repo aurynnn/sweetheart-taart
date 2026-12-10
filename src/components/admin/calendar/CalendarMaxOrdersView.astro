@@ -10,7 +10,7 @@ const { maxOrdersPerDay = 3 } = Astro.props;
   </div>
 
   <div class="stepper-row">
-    <button class="stepper-btn minus" onclick="changeMaxOrders(-1)" aria-label="Verlagen">
+    <button class="stepper-btn minus" type="button" data-step-for="maxOrders" data-step="-1" aria-label="Verlagen">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <line x1="5" y1="12" x2="19" y2="12"></line>
       </svg>
@@ -23,12 +23,12 @@ const { maxOrdersPerDay = 3 } = Astro.props;
         value={maxOrdersPerDay}
         min="1"
         max="20"
-        onchange="syncMaxOrdersDisplay()"
+        autocomplete="off"
       />
       <span class="stepper-label">per dag</span>
     </div>
 
-    <button class="stepper-btn plus" onclick="changeMaxOrders(1)" aria-label="Verhogen">
+    <button class="stepper-btn plus" type="button" data-step-for="maxOrders" data-step="1" aria-label="Verhogen">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <line x1="12" y1="5" x2="12" y2="19"></line>
         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -37,35 +37,9 @@ const { maxOrdersPerDay = 3 } = Astro.props;
   </div>
 
   <div class="order-indicators" id="order-indicators">
-    <!-- filled dynamically -->
+    {Array.from({ length: 20 }, (_, i) => <div class={`order-dot ${i < maxOrdersPerDay ? 'filled' : ''}`}></div>)}
   </div>
 </div>
-
-<script is:inline>
-  function changeMaxOrders(delta) {
-    var input = document.getElementById('maxOrders');
-    if (!input) return;
-    var val = parseInt(input.value);
-    var newVal = Math.min(20, Math.max(1, val + delta));
-    input.value = String(newVal);
-    syncMaxOrdersDisplay();
-  }
-
-  function syncMaxOrdersDisplay() {
-    var input = document.getElementById('maxOrders');
-    if (!input) return;
-    var val = parseInt(input.value);
-    var indicators = document.getElementById('order-indicators');
-    if (!indicators) return;
-    indicators.innerHTML = '';
-    for (var i = 0; i < 20; i++) {
-      var dot = document.createElement('div');
-      dot.className = 'order-dot' + (i < val ? ' filled' : '');
-      indicators.appendChild(dot);
-    }
-  }
-  syncMaxOrdersDisplay();
-</script>
 
 <style>
   .max-orders-section {
