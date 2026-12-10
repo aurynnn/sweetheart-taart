@@ -2,7 +2,8 @@
 // Shared by the AanvraagWizard (client) and POST /api/orders (server), so the
 // total shown to the customer is the total that is stored.
 
-export type ProductId = 'feesttaart' | 'koekjes' | 'mini-gebak';
+export type ProductId = 'feesttaart' | 'koekjes' | 'mini-gebak' | KerstProductId;
+export type KerstProductId = 'kerst-koekjes' | 'kerst-taart';
 
 export interface Option { value: string; label: string; hint?: string }
 
@@ -27,6 +28,32 @@ export const PRODUCTS: Array<{ id: ProductId; name: string; tagline: string; ima
   { id: 'koekjes', name: 'Koekjes', tagline: 'Prachtig versierd, vanaf 24 stuks', image: '/images/cards/koekjes-640.webp', icon: 'fa-cookie-bite', from: '€4,50 per koekje' },
   { id: 'mini-gebak', name: 'Mini-gebak', tagline: 'Cupcakes & mini cupcakes', image: '/images/cards/cupcakes-640.webp', icon: 'fa-cookie', from: 'vanaf €9' },
 ];
+
+// ── Kerstcollectie (seasonal order form) ────────────────────────────────
+// A short form instead of the full aanvraag: the customer only picks cookies or the
+// Christmas pie and how many. Which form /aanvraag shows is switched in
+// Admin → Instellingen → Bestelformulier (src/lib/orderForm.ts).
+// OPEN: prices, minimum quantities and photos still have to come from the client;
+// the values below are placeholders. `image: ''` shows an icon until photos are added
+// (put them in public/images/cards/ and fill in the path).
+
+export interface KerstProduct {
+  id: KerstProductId; name: string; tagline: string; image: string; icon: string;
+  /** Price per piece (OPEN: placeholder) */
+  price: number;
+  qty: { min: number; step: number; max: number };
+  /** Word after the number in the quantity picker */
+  unit: string;
+}
+
+export const KERST_PRODUCTS: KerstProduct[] = [
+  { id: 'kerst-koekjes', name: 'Kerstkoekjes', tagline: 'Feestelijk versierde koekjes, in een doos', image: '', icon: 'fa-cookie-bite',
+    price: 4.5, qty: { min: 12, step: 6, max: 240 }, unit: 'koekjes' },
+  { id: 'kerst-taart', name: 'Kersttaart', tagline: 'Onze kersttaart om samen van te smullen', image: '', icon: 'fa-cake-candles',
+    price: 45, qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
+];
+
+export const kerstProduct = (id: string) => KERST_PRODUCTS.find(p => p.id === id);
 
 export const EVENTS: Option[] = [
   { value: 'verjaardag', label: 'Verjaardag' },
@@ -211,7 +238,7 @@ export const MAX_ITEMS = 6;
 export const PICKUP_TIMES = ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00'];
 
 export function productName(id: string): string {
-  return PRODUCTS.find(p => p.id === id)?.name ?? id;
+  return PRODUCTS.find(p => p.id === id)?.name ?? kerstProduct(id)?.name ?? id;
 }
 
 export function optionLabel(options: Option[], value: string | undefined): string {
@@ -231,6 +258,8 @@ export function itemPrice(item: AanvraagItem): number {
   }
   if (item.product === 'koekjes') return (item.quantity || KOEKJES_QTY.min) * KOEKJE_PRICE;
   if (item.product === 'mini-gebak') return item.quantity ? Math.ceil(item.quantity / 12) * 9 : 9;
+  const kerst = kerstProduct(item.product);
+  if (kerst) return Math.round((item.quantity || kerst.qty.min) * kerst.price * 100) / 100;
   return 0;
 }
 
@@ -251,8 +280,16 @@ export function itemSummary(item: AanvraagItem): string {
 /** Returns a list of problems (empty = valid). Used client- and server-side. */
 export function validateItem(item: AanvraagItem): string[] {
   const errors: string[] = [];
-  if (!PRODUCTS.some(p => p.id === item.product)) {
+  const kerst = kerstProduct(item.product);
+  if (!PRODUCTS.some(p => p.id === item.product) && !kerst) {
     errors.push('Onbekend product');
+    return errors;
+  }
+  if (kerst) {
+    const q = Number(item.quantity);
+    if (!Number.isInteger(q) || q < kerst.qty.min || q > kerst.qty.max) errors.push(`Kies tussen ${kerst.qty.min} en ${kerst.qty.max} ${kerst.unit}`);
+    if ((item.allergies?.length ?? 0) > 500) errors.push('Allergieën: maximaal 500 tekens');
+    if ((item.message?.length ?? 0) > 1000) errors.push('Opmerkingen: maximaal 1000 tekens');
     return errors;
   }
   if (item.product === 'feesttaart') {

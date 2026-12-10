@@ -7,6 +7,14 @@ import SprinkleField from '../components/SprinkleField.astro';
 import AanvraagWizard from '../components/aanvraag/AanvraagWizard.svelte';
 import { SITE } from '../config/site';
 import DirectionsButton from '../components/ui/DirectionsButton.astro';
+import { getOrderForm } from '../lib/orderForm';
+
+// Admin → Instellingen → Bestelformulier: the full aanvraag or the short Kerstcollectie form
+// A logged-in admin can preview the other form first: /aanvraag?voorbeeld=kerst (or =standaard)
+const preview = Astro.url.searchParams.get('voorbeeld');
+const isAdmin = !!(Astro.locals as any).admin;
+const form = isAdmin && (preview === 'kerst' || preview === 'standaard') ? preview : await getOrderForm();
+const isKerst = form === 'kerst';
 
 const faqs = [
   {
@@ -29,7 +37,12 @@ const faqs = [
 ];
 ---
 
-<Layout title="Aanvraag" description="Vraag je feesttaart, koekjes of mini-gebak aan bij Sweetheart in Oostende. In 4 eenvoudige stappen, vrijblijvend en zonder betaling vooraf.">
+<Layout
+  title={isKerst ? 'Kerstcollectie bestellen' : 'Aanvraag'}
+  description={isKerst
+    ? 'Bestel kerstkoekjes of de kersttaart van Sweetheart in Oostende. In 4 eenvoudige stappen, vrijblijvend en zonder betaling vooraf.'
+    : 'Vraag je feesttaart, koekjes of mini-gebak aan bij Sweetheart in Oostende. In 4 eenvoudige stappen, vrijblijvend en zonder betaling vooraf.'}
+>
   <Header />
 
   <main id="aanvraag-main">
@@ -40,9 +53,11 @@ const faqs = [
         <span class="hero-pill animate-on-load">
           <i class="fa-solid fa-heart" aria-hidden="true"></i> Vrijblijvend · in 2 minuten
         </span>
-        <SplitHeading class="aanvraag-title" text="Vraag jouw taart aan" />
+        <SplitHeading class="aanvraag-title" text={isKerst ? 'Bestel je kerstlekkers' : 'Vraag jouw taart aan'} />
         <p class="aanvraag-sub animate-on-load stagger-2">
-          Stel je product samen, kies een ophaalmoment en ik neem snel contact met je op.
+          {isKerst
+            ? 'Kies kerstkoekjes of de kersttaart, kies een ophaalmoment en ik neem snel contact met je op.'
+            : 'Stel je product samen, kies een ophaalmoment en ik neem snel contact met je op.'}
         </p>
         <ul class="trust animate-on-load stagger-3" aria-label="Goed om te weten">
           <li><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Volledig op maat</li>
@@ -59,7 +74,7 @@ const faqs = [
     <section id="aanvraag-form" class="aanvraag-form-section">
       <div class="container">
         <div class="wizard-card animate-on-load stagger-3">
-          <AanvraagWizard client:load />
+          <AanvraagWizard client:load form={form} />
         </div>
       </div>
     </section>

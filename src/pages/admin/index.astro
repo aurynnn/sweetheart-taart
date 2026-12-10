@@ -5,7 +5,7 @@ import OrderModal from '../../components/admin/orders/OrderModal.astro';
 import { d1Query } from '../../lib/d1';
 import { customerNameSql } from '../../lib/schema';
 import { getAvailability, toLocalDateStr } from '../../lib/availability';
-import { formatEuro, parseEuro, productName, PRODUCTS, itemSummary } from '../../lib/catalog';
+import { formatEuro, parseEuro, productName, PRODUCTS, KERST_PRODUCTS, itemSummary } from '../../lib/catalog';
 import { STATUS_CONFIG } from '../../lib/orders';
 import { reviewStats } from '../../lib/reviews';
 import { listReminders, occasionLabel, type Reminder } from '../../lib/reminders';
@@ -93,11 +93,12 @@ const avgValue = active.length ? active.reduce((s, o) => s + o.total, 0) / activ
 const maxRevenue = Math.max(...months.map((m) => m.revenue), 1);
 
 // Product mix (all non-cancelled items)
-const mix = PRODUCTS.map((p) => ({
+// (Kerstcollectie products only show up once they have been ordered)
+const mix = [...PRODUCTS, ...KERST_PRODUCTS].map((p) => ({
   id: p.id,
   name: p.name,
   count: active.reduce((s, o) => s + o.products.filter((x) => x === p.id).length, 0),
-}));
+})).filter((m) => PRODUCTS.some((p) => p.id === m.id) || m.count > 0);
 const maxMix = Math.max(...mix.map((m) => m.count), 1);
 
 // Bakplanning: what has to be ready on each of the next 7 days (approved + pending)

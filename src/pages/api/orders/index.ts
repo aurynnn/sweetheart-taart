@@ -4,6 +4,7 @@ import { tableColumns } from '../../../lib/schema';
 import { listOrders } from '../../../lib/orderRepo';
 import { notifyNewAanvraag, notifyStatusChange } from '../../../lib/email';
 import { getDayAvailability } from '../../../lib/availability';
+import { getOrderForm, productsFor } from '../../../lib/orderForm';
 import { syncOrder } from '../../../lib/googleCalendar';
 import { inBackground } from '../../../lib/background';
 import { clientIp } from '../../../lib/auth';
@@ -102,7 +103,12 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       if (!isValidPhone(phone)) return json({ success: false, error: 'Vul een geldig telefoonnummer in' }, 400);
       if (!/^\d{2}:\d{2}$/.test(time)) return json({ success: false, error: 'Kies een ophaalmoment' }, 400);
       if (items.length === 0) return json({ success: false, error: 'Voeg minstens één product toe' }, 400);
+      // Only the products of the form that is switched on (Admin → Instellingen → Bestelformulier)
+      const allowed = productsFor(await getOrderForm());
       for (const item of items) {
+        if (!allowed.includes(item?.product)) {
+          return json({ success: false, error: 'Dit product kan je momenteel niet bestellen. Vernieuw de pagina en probeer opnieuw.', code: 'form_changed' }, 409);
+        }
         const problems = validateItem(item);
         if (problems.length) return json({ success: false, error: problems[0] }, 400);
       }
