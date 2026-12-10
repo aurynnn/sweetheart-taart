@@ -30,6 +30,11 @@ const {
       aria-hidden="true"
       poster="/videos/hero-pie-poster.jpg"
     >
+      <!-- AV1 first (much smaller), 1080p for phones; browsers without AV1 take the H.264 file.
+           All muted and "faststart", so they play while loading. public/videos is gitignored:
+           a file used here must be committed with `git add -f`, or it is a 404 on the live site. -->
+      <source src="/videos/hero-pie-av1-1080.mp4" type='video/mp4; codecs="av01.0.08M.08"' media="(max-width: 767px)" />
+      <source src="/videos/hero-pie-av1-1440.mp4" type='video/mp4; codecs="av01.0.12M.08"' />
       <source src="/videos/hero-pie.mp4" type="video/mp4" />
     </video>
     <!-- Dark overlay so text remains readable -->
