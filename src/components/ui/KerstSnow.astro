@@ -1,0 +1,72 @@
+---
+// Gentle falling snow for a hero while the Kerstcollectie is on (rendered only then, so it disappears
+// with the rest of the Christmas styling once the normal form is switched back on).
+// Pure CSS: ~30 small flakes (half on phones), no script. Hidden for visitors who prefer reduced motion.
+// Place inside a `position: relative; overflow: hidden` section, above the background, below the content.
+interface Props { count?: number }
+const { count = 30 } = Astro.props;
+
+// Fixed seed: every visit shows the same, evenly spread pattern (and server output stays stable)
+let seed = 24;
+const rand = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+const flakes = Array.from({ length: count }, () => ({
+  left: (rand() * 100).toFixed(1),
+  size: (3 + rand() * 4).toFixed(1),
+  fall: (11 + rand() * 10).toFixed(1),
+  delay: (-rand() * 20).toFixed(1),
+  sway: (3 + rand() * 3).toFixed(1),
+  drift: Math.round(10 + rand() * 25),
+  opacity: (0.55 + rand() * 0.4).toFixed(2),
+}));
+---
+
+<div class="kerst-snow" aria-hidden="true">
+  {flakes.map((f) => (
+    <span
+      class="flake"
+      style={`left:${f.left}%;--size:${f.size}px;--fall:${f.fall}s;--delay:${f.delay}s;--sway:${f.sway}s;--drift:${f.drift}px;--o:${f.opacity}`}
+    ><span></span></span>
+  ))}
+</div>
+
+<style>
+  .kerst-snow {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .flake {
+    position: absolute;
+    top: -12px;
+    animation: kerst-fall var(--fall) linear var(--delay) infinite;
+    will-change: transform;
+  }
+  .flake span {
+    display: block;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: #fff;
+    opacity: var(--o);
+    /* a faint shadow keeps white snow visible on the light hero */
+    box-shadow: 0 0 3px rgba(140, 100, 110, 0.35);
+    animation: kerst-sway var(--sway) ease-in-out var(--delay) infinite alternate;
+  }
+  /* 100vh (not svh): works on every Safari; the hero clips whatever falls past its bottom */
+  @keyframes kerst-fall {
+    to { transform: translate3d(0, calc(100vh + 24px), 0); }
+  }
+  @keyframes kerst-sway {
+    from { transform: translateX(calc(var(--drift) * -1)); }
+    to { transform: translateX(var(--drift)); }
+  }
+  /* Phones: half the flakes */
+  @media (max-width: 640px) {
+    .flake:nth-child(even) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kerst-snow { display: none; }
+  }
+</style>

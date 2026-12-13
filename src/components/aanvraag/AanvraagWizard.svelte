@@ -20,7 +20,7 @@
   // quantity and optional notes). /aanvraag uses 'standaard', /kerst uses 'kerst' (which one is live: Admin → Instellingen).
   let { form = 'standaard' }: { form?: 'standaard' | 'kerst' } = $props();
   let isKerst = $derived(form === 'kerst');
-  // Products offered on step 2, in one shape for both forms
+  // Products offered on the products step, in one shape for both forms
   let PICKABLE = $derived(isKerst
     ? KERST_PRODUCTS.map(p => ({ id: p.id as ProductId, name: p.name, tagline: p.tagline, image: p.image, icon: p.icon, from: `€${p.price} per ${p.unit}` }))
     : PRODUCTS);
@@ -47,13 +47,17 @@
     const extra = FLAVOR_CATEGORIES[o.category].surcharge;
     return extra ? `${o.label}  (${surchargeLabel(extra)} p.p.)` : o.label;
   };
-  // First the pickup day, then the products (dec 2026)
-  const STEPS = [
-    { id: 'ophalen', label: 'Ophalen', icon: 'fa-calendar-day' },
-    { id: 'producten', label: 'Producten', icon: 'fa-cake-candles' },
+  // Step order: the normal form asks the pickup day first, then the products; the kerst form
+  // shows the kransekage first, then the pickup moment (dec 2026). Gegevens and Overzicht follow.
+  let PICKUP_STEP = $derived(isKerst ? 1 : 0);
+  let PRODUCTS_STEP = $derived(isKerst ? 0 : 1);
+  const PICKUP = { id: 'ophalen', label: 'Ophalen', icon: 'fa-calendar-day' };
+  const PRODUCTS_TAB = { id: 'producten', label: 'Producten', icon: 'fa-cake-candles' };
+  let STEPS = $derived([
+    ...(isKerst ? [PRODUCTS_TAB, PICKUP] : [PICKUP, PRODUCTS_TAB]),
     { id: 'gegevens', label: 'Gegevens', icon: 'fa-user' },
     { id: 'overzicht', label: 'Overzicht', icon: 'fa-list-check' },
-  ] as const;
+  ]);
 
   // ── State ─────────────────────────────────────────────────────────────
   let step = $state(0);
@@ -135,9 +139,11 @@
     phone: isValidPhone(contact.phone) ? '' : 'Vul een geldig telefoonnummer in',
   });
   let contactValid = $derived(Object.values(contactErrors).every((e) => !e));
+  let pickupValid = $derived(!!date && !!time);
+  let productsValid = $derived(items.length > 0 && !editor);
   let stepValid = $derived([
-    !!date && !!time,
-    items.length > 0 && !editor,
+    isKerst ? productsValid : pickupValid,
+    isKerst ? pickupValid : productsValid,
     contactValid,
     agreed,
   ]);
@@ -334,7 +340,7 @@
           time = '';
           submitError = data.error || 'Deze datum is intussen volzet. Kies een andere datum.';
           direction = -1;
-          step = 0;
+          step = PICKUP_STEP;
           return;
         }
         submitError = data.error || 'Er ging iets mis. Probeer het opnieuw.';
@@ -453,15 +459,15 @@
           in:fly={{ x: 60 * direction, duration: 520, delay: 120, easing: cubicOut }}
           out:fly={{ x: -60 * direction, duration: 220, easing: cubicOut }}
         >
-          <!-- ─── STEP 2: PRODUCTEN ─────────────────────────────────── -->
-          {#if step === 1}
+          <!-- ─── PRODUCTEN (step 2; step 1 in the kerst form) ─────────────────────────────────── -->
+          {#if step === PRODUCTS_STEP}
             <header class="panel-head">
-              <p class="eyebrow">Stap 2 van 4</p>
+              <p class="eyebrow">Stap {PRODUCTS_STEP + 1} van 4</p>
               {#if isKerst}
-                <h2 id="step-title-1">Wat mag er op je kersttafel?</h2>
+                <h2 id="step-title-{PRODUCTS_STEP}">Wat mag er op je kersttafel?</h2>
                 <p class="muted">Kies je kransekage en hoeveel je er wil. Te bestellen tot {KERST.orderUntilLabel}.</p>
               {:else}
-                <h2 id="step-title-1">Wat mag het zijn?</h2>
+                <h2 id="step-title-{PRODUCTS_STEP}">Wat mag het zijn?</h2>
                 <p class="muted">Kies een product en stel het samen. Je kan tot {MAX_ITEMS} producten combineren.</p>
               {/if}
             </header>
@@ -680,11 +686,11 @@
               <p class="muted center">Maximum van {MAX_ITEMS} producten bereikt.</p>
             {/if}
 
-          <!-- ─── STEP 1: OPHALEN ───────────────────────────────────── -->
-          {:else if step === 0}
+          <!-- ─── OPHALEN (step 1; step 2 in the kerst form) ───────────────────────────────────── -->
+          {:else if step === PICKUP_STEP}
             <header class="panel-head">
-              <p class="eyebrow">Stap 1 van 4</p>
-              <h2 id="step-title-0">Wanneer kom je ophalen?</h2>
+              <p class="eyebrow">Stap {PICKUP_STEP + 1} van 4</p>
+              <h2 id="step-title-{PICKUP_STEP}">Wanneer kom je ophalen?</h2>
               {#if isKerst}
                 <p class="muted">Afhalen op {KERST.pickupLabel} tussen 9u en 12u in mijn bakatelier in Oostende.</p>
               {:else}
@@ -797,7 +803,7 @@
 
             <div class="review">
               <div class="review-block">
-                <div class="review-head"><h3><i class="fa-solid fa-cake-candles" aria-hidden="true"></i> Producten</h3><button type="button" onclick={() => goTo(1)}>Wijzig</button></div>
+                <div class="review-head"><h3><i class="fa-solid fa-cake-candles" aria-hidden="true"></i> Producten</h3><button type="button" onclick={() => goTo(PRODUCTS_STEP)}>Wijzig</button></div>
                 <ul class="review-items">
                   {#each items as item}
                     <li>
@@ -817,7 +823,7 @@
 
               <div class="review-row">
                 <div class="review-block">
-                  <div class="review-head"><h3><i class="fa-solid fa-calendar-day" aria-hidden="true"></i> Ophalen</h3><button type="button" onclick={() => goTo(0)}>Wijzig</button></div>
+                  <div class="review-head"><h3><i class="fa-solid fa-calendar-day" aria-hidden="true"></i> Ophalen</h3><button type="button" onclick={() => goTo(PICKUP_STEP)}>Wijzig</button></div>
                   <p class="review-text">{formatDate(date)}<br />{pickupTime(time)}<br /><small>{fullAddress}</small><br /><a class="route" href={directionsUrl} target="_blank" rel="noopener"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Route plannen</a></p>
                 </div>
                 <div class="review-block">

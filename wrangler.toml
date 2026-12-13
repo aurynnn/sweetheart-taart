@@ -11,6 +11,13 @@ compatibility_flags = ["nodejs_compat"]
 # Keep the variables set in the dashboard (otherwise every deploy removes them)
 keep_vars = true
 
+# Static files. /videos/* go through the Worker first so Safari gets HTTP range requests
+# (206 Partial Content); without them iPhones and iPads won't autoplay the hero video.
+# See src/lib/rangeAssets.ts. The adapter fills in the directory at build time.
+[assets]
+binding = "ASSETS"
+run_worker_first = ["/videos/*"]
+
 [observability]
 enabled = true
 
