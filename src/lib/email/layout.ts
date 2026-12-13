@@ -4,6 +4,7 @@
 // publicly (R2), and every image has alt text for clients that block images.
 
 import { SITE, fullAddress, EMAIL_IMAGES } from '../../config/site';
+import { kerstProduct } from '../catalog';
 import { env } from '../env';
 
 export const COLORS = {
@@ -29,7 +30,13 @@ export const imageUrl = (key: string) => `${(env('PUBLIC_R2_BASE_URL') || '').re
 const ASSET_VERSION = '4';
 export const emailAsset = (file: string) => `${imageUrl(`email-assets/${file}`)}?v=${ASSET_VERSION}`;
 
-export const productImage = (product: string) => imageUrl(EMAIL_IMAGES.products[product] ?? EMAIL_IMAGES.products.feesttaart);
+/** Product photo in e-mails: Kerstcollectie products use their own photo from the site,
+ *  the regular products their R2 image (unknown → the feesttaart). */
+export const productImage = (product: string) => {
+  const kerst = kerstProduct(product);
+  if (kerst) return siteUrl(kerst.emailImage);
+  return imageUrl(EMAIL_IMAGES.products[product] ?? EMAIL_IMAGES.products.feesttaart);
+};
 
 export function esc(value: unknown): string {
   return String(value ?? '')
