@@ -10,7 +10,7 @@ interface Props {
 }
 
 const { title, description = "Sweetheart – Koekjes, Cake en Taart. Ambachtelijke Belgische bakkerij in Oostende. Feesttaarten, koekjes, mini-gebak en meer.", bodyClass = "" } = Astro.props;
-const showFloatingCta = !Astro.url.pathname.startsWith('/aanvraag');
+const showFloatingCta = !Astro.url.pathname.startsWith('/aanvraag') && !Astro.url.pathname.startsWith('/kerst');
 // Always the public domain (not localhost or a tunnel), without query string or trailing slash
 const canonical = SITE.url + (Astro.url.pathname === '/' ? '/' : Astro.url.pathname.replace(/\/+$/, ''));
 const ogImage = `${SITE.url}/images/trouwtaart.png`;

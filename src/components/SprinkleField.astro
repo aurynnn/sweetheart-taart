@@ -8,9 +8,11 @@ interface Props {
   /** Fade the 3D scene out where text sits so copy stays readable */
   mask?: 'none' | 'left' | 'center';
   class?: string;
+  /** 'kerst': Christmas cupcakes, mini kransekage, stars and snow instead of hearts */
+  theme?: 'default' | 'kerst';
 }
 
-const { cupcakes = 7, hearts = 18, seed = 7, mask = 'none', class: className = '' } = Astro.props;
+const { cupcakes = 7, hearts = 18, seed = 7, mask = 'none', class: className = '', theme = 'default' } = Astro.props;
 ---
 
 <canvas
@@ -18,6 +20,7 @@ const { cupcakes = 7, hearts = 18, seed = 7, mask = 'none', class: className = '
   data-cupcakes={cupcakes}
   data-hearts={hearts}
   data-seed={seed}
+  data-theme={theme}
   aria-hidden="true"
 ></canvas>
 

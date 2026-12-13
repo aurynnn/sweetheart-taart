@@ -18,6 +18,8 @@ import {
   itemPrice,
   parseEuro,
   validateItem,
+  KERST,
+  kerstOrderingOpen,
 } from '../../../lib/catalog';
 
 const json = (data: unknown, status = 200) =>
@@ -104,7 +106,11 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       if (!/^\d{2}:\d{2}$/.test(time)) return json({ success: false, error: 'Kies een ophaalmoment' }, 400);
       if (items.length === 0) return json({ success: false, error: 'Voeg minstens één product toe' }, 400);
       // Only the products of the form that is switched on (Admin → Instellingen → Bestelformulier)
-      const allowed = productsFor(await getOrderForm());
+      const orderForm = await getOrderForm();
+      if (orderForm === 'kerst' && !kerstOrderingOpen()) {
+        return json({ success: false, error: `Kerstbestellingen konden tot ${KERST.orderUntilLabel}. Neem gerust contact op.`, code: 'form_changed' }, 409);
+      }
+      const allowed = productsFor(orderForm);
       for (const item of items) {
         if (!allowed.includes(item?.product)) {
           return json({ success: false, error: 'Dit product kan je momenteel niet bestellen. Vernieuw de pagina en probeer opnieuw.', code: 'form_changed' }, 409);
@@ -113,12 +119,19 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
         if (problems.length) return json({ success: false, error: problems[0] }, 400);
       }
 
-      const day = await getDayAvailability(date);
-      if (!day || !day.available) {
-        return json({ success: false, error: day?.reason ? `Deze datum is niet beschikbaar: ${day.reason}` : 'Deze datum is niet beschikbaar', code: 'date_unavailable' }, 409);
-      }
-      if (!day.times.includes(time)) {
-        return json({ success: false, error: 'Dit ophaalmoment is niet (meer) beschikbaar. Kies een ander uur.', code: 'time_unavailable' }, 409);
+      // Kerstcollectie: pickup only on the 24 December morning, in its own slots (outside the daily capacity)
+      if (orderForm === 'kerst') {
+        if (date !== KERST.pickupDate || !KERST.pickupTimes.includes(time)) {
+          return json({ success: false, error: `Ophalen kan enkel op ${KERST.pickupLabel} tussen 9u en 12u.`, code: 'time_unavailable' }, 400);
+        }
+      } else {
+        const day = await getDayAvailability(date);
+        if (!day || !day.available) {
+          return json({ success: false, error: day?.reason ? `Deze datum is niet beschikbaar: ${day.reason}` : 'Deze datum is niet beschikbaar', code: 'date_unavailable' }, 409);
+        }
+        if (!day.times.includes(time)) {
+          return json({ success: false, error: 'Dit ophaalmoment is niet (meer) beschikbaar. Kies een ander uur.', code: 'time_unavailable' }, 409);
+        }
       }
       // Never trust a client-side total
       total = items.reduce((sum, item) => sum + itemPrice(item), 0);

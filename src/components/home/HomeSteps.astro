@@ -10,6 +10,8 @@ import SprinkleField from '../SprinkleField.astro';
 import { STEPS } from '../../data/home';
 
 const last = STEPS.length - 1;
+import { orderPath } from '../../lib/orderForm';
+const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 ---
 
 <section id="home-steps" class="steps grain" aria-labelledby="home-steps-title">
@@ -37,7 +39,7 @@ const last = STEPS.length - 1;
     </ol>
 
     <div class="steps-cta-wrap animate-on-scroll stagger-3">
-      <a href="/aanvraag" class="btn steps-cta btn-shine" data-magnetic="0.2">
+      <a href={orderHref} class="btn steps-cta btn-shine" data-magnetic="0.2">
         Start je aanvraag <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
       </a>
       <span class="steps-note">Vrijblijvend · je betaalt pas na bevestiging</span>

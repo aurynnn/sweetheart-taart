@@ -2,11 +2,14 @@
 // Floating "Start je aanvraag" button: appears once the visitor scrolls past the first
 // screen and hides again near the footer so it never covers the contact details.
 // On phones it becomes a wide, thumb-reachable bar at the bottom of the screen.
+import { orderPath } from '../lib/orderForm';
+const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
+const label = orderHref === '/kerst' ? 'Bestel je kransekage' : 'Start je aanvraag';
 ---
 
-<a href="/aanvraag" id="floating-cta" class="floating-cta btn-shine" aria-label="Start je aanvraag">
+<a href={orderHref} id="floating-cta" class="floating-cta btn-shine" aria-label={label}>
   <i class="fa-solid fa-cake-candles" aria-hidden="true"></i>
-  <span>Start je aanvraag</span>
+  <span>{label}</span>
 </a>
 
 <script>

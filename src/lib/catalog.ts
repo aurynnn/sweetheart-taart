@@ -3,7 +3,7 @@
 // total shown to the customer is the total that is stored.
 
 export type ProductId = 'feesttaart' | 'koekjes' | 'mini-gebak' | KerstProductId;
-export type KerstProductId = 'kerst-koekjes' | 'kerst-taart';
+export type KerstProductId = 'kransekage-groot' | 'kransekage-medium';
 
 export interface Option { value: string; label: string; hint?: string }
 
@@ -30,28 +30,54 @@ export const PRODUCTS: Array<{ id: ProductId; name: string; tagline: string; ima
 ];
 
 // ── Kerstcollectie (seasonal order form) ────────────────────────────────
-// A short form instead of the full aanvraag: the customer only picks cookies or the
-// Christmas pie and how many. Which form /aanvraag shows is switched in
+// A short form instead of the full aanvraag: the customer only picks the kransekage
+// (large or medium) and how many. Which form /aanvraag shows is switched in
 // Admin → Instellingen → Bestelformulier (src/lib/orderForm.ts).
-// OPEN: prices, minimum quantities and photos still have to come from the client;
-// the values below are placeholders. `image: ''` shows an icon until photos are added
-// (put them in public/images/cards/ and fill in the path).
+// Prices, ordering deadline and pickup moment: client, dec 2026.
 
 export interface KerstProduct {
   id: KerstProductId; name: string; tagline: string; image: string; icon: string;
-  /** Price per piece (OPEN: placeholder) */
+  /** Price per piece */
   price: number;
+  /** e.g. "30–34 porties", shown on the card and in the summary */
+  portions: string;
   qty: { min: number; step: number; max: number };
   /** Word after the number in the quantity picker */
   unit: string;
 }
 
 export const KERST_PRODUCTS: KerstProduct[] = [
-  { id: 'kerst-koekjes', name: 'Kerstkoekjes', tagline: 'Feestelijk versierde koekjes, in een doos', image: '', icon: 'fa-cookie-bite',
-    price: 4.5, qty: { min: 12, step: 6, max: 240 }, unit: 'koekjes' },
-  { id: 'kerst-taart', name: 'Kersttaart', tagline: 'Onze kersttaart om samen van te smullen', image: '', icon: 'fa-cake-candles',
-    price: 45, qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
+  { id: 'kransekage-groot', name: 'Kransekage groot', tagline: 'De feestelijke kransekage-toren · 30–34 porties', image: '/images/cards/kransekage-groot-640.webp', icon: 'fa-cake-candles',
+    price: 75, portions: '30–34 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
+  { id: 'kransekage-medium', name: 'Kransekage medium', tagline: 'Dezelfde lekkernij, kleiner · 8–10 porties', image: '/images/cards/kransekage-medium-640.webp', icon: 'fa-cake-candles',
+    price: 26, portions: '8–10 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
 ];
+
+/** Ordering closes after `orderUntil` (inclusive, Belgian time); pickup on `pickupDate` at
+ *  one of `pickupTimes` (no other pickup moments). */
+export const KERST = {
+  orderUntil: '2026-12-20',
+  orderUntilLabel: 'zondag 20 december',
+  pickupDate: '2026-12-24',
+  pickupLabel: 'donderdag 24 december',
+  pickupTimes: ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30'],
+};
+
+/** Today's date (YYYY-MM-DD) in Belgium. */
+export function todayBrussels(now = new Date()): string {
+  return now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
+}
+
+/** A kerst slot is half an hour: '11:30' → '11:30–12:00'. The order stores the start time. */
+export function kerstSlotLabel(start: string): string {
+  const [h, m] = start.split(':').map(Number);
+  const end = h * 60 + m + 30;
+  return `${start}–${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+}
+
+export function kerstOrderingOpen(now = new Date()): boolean {
+  return todayBrussels(now) <= KERST.orderUntil;
+}
 
 export const kerstProduct = (id: string) => KERST_PRODUCTS.find(p => p.id === id);
 
@@ -271,6 +297,8 @@ export function itemSummary(item: AanvraagItem): string {
     parts.push(size ? `${size.label} (${size.hint})` : `${item.persons} personen`);
   }
   if (item.miniType) parts.push(optionLabel(MINI_TYPES, item.miniType));
+  const kerst = kerstProduct(item.product);
+  if (kerst) return `${item.quantity ?? kerst.qty.min} × ${kerst.portions}`;
   if (item.quantity) parts.push(`${item.quantity} stuks`);
   if (item.flavor) parts.push(flavorLabel(item.flavor));
   if (item.topper) parts.push(topperLabel(item.topper));

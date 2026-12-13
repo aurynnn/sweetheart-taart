@@ -1,0 +1,11 @@
+---
+// /kerst — the Kerstcollectie order form (the kransekage). Only open while it is switched on
+// in Admin → Instellingen → Bestelformulier; otherwise visitors are sent to /aanvraag.
+// A logged-in admin can look at it beforehand: /kerst?voorbeeld
+import AanvraagPage from '../components/aanvraag/AanvraagPage.astro';
+import { getOrderForm, mayPreview, otherFormUrl } from '../lib/orderForm';
+
+if ((await getOrderForm()) !== 'kerst' && !mayPreview(Astro)) return Astro.redirect(otherFormUrl(Astro.url, '/aanvraag'), 302);
+---
+
+<AanvraagPage form="kerst" />

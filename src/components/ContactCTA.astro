@@ -6,6 +6,8 @@ interface Props {
 }
 
 const { title = "Ik bespreek graag jouw droomtaart", subtitle = "Neem contact op voor een vrijblijvend gesprek over jouw wensen." } = Astro.props;
+import { orderPath } from '../lib/orderForm';
+const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 ---
 
 <section class="section bg-[var(--color-primary)] text-white relative overflow-hidden">
@@ -25,7 +27,7 @@ const { title = "Ik bespreek graag jouw droomtaart", subtitle = "Neem contact op
 
     <div class="flex flex-col sm:flex-row gap-4 justify-center">
       <a
-        href="/aanvraag"
+        href={orderHref}
         data-magnetic="0.2"
         class="inline-flex items-center justify-center gap-2 px-8 py-4 bg-white text-[var(--color-primary)] font-semibold rounded-lg hover:bg-[var(--color-secondary)] hover:text-[var(--color-primary-dark)] transition-all hover:scale-105"
       >

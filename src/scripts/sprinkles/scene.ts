@@ -3,7 +3,7 @@
 
 import { reduceMotion } from '../motion/env';
 import { scrollVelocity } from '../motion/smoothScroll';
-import { createCupcakeFactory, createHearts } from './models';
+import { createCupcakeFactory, createHearts, createKransekageFactory, createStars, createSnow, type Theme } from './models';
 
 type Three = typeof import('three');
 type Obj3D = import('three').Object3D;
@@ -23,6 +23,8 @@ export async function mount(canvas: HTMLCanvasElement) {
   const cupcakeCount = Math.max(3, Math.round(parseInt(canvas.dataset.cupcakes || '7', 10) * (small ? 0.6 : 1)));
   const heartCount = Math.round(parseInt(canvas.dataset.hearts || '18', 10) * (small ? 0.5 : 1));
   const rand = rng(parseInt(canvas.dataset.seed || '7', 10));
+  const theme: Theme = canvas.dataset.theme === 'kerst' ? 'kerst' : 'default';
+  const kerst = theme === 'kerst';
 
   let renderer: import('three').WebGLRenderer;
   try {
@@ -47,11 +49,12 @@ export async function mount(canvas: HTMLCanvasElement) {
   scene.environment = envTexture;
   pmrem.dispose();
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xf2a0aa, 1.1));
-  const key = new THREE.DirectionalLight(0xfff1e6, 1.8);
+  // Christmas: warmer light with a red/gold glow instead of pink
+  scene.add(new THREE.HemisphereLight(0xffffff, kerst ? 0xe9c46a : 0xf2a0aa, 1.1));
+  const key = new THREE.DirectionalLight(kerst ? 0xffe8c8 : 0xfff1e6, 1.8);
   key.position.set(4, 7, 8);
   scene.add(key);
-  const rim = new THREE.PointLight(0xe8788a, 40, 30);
+  const rim = new THREE.PointLight(kerst ? 0xd94a3d : 0xe8788a, 40, 30);
   rim.position.set(-6, -3, 5);
   scene.add(rim);
 
@@ -64,11 +67,13 @@ export async function mount(canvas: HTMLCanvasElement) {
   interface Floater { obj: Obj3D; base: import('three').Vector3; phase: number; amp: number; spin: number; tilt: number; scale: number }
   const floaters: Floater[] = [];
   const spread = { x: 10, y: 7 };
-  const makeCupcake = createCupcakeFactory(THREE, rand, track);
+  const makeCupcake = createCupcakeFactory(THREE, rand, track, theme);
+  const makeKransekage = kerst ? createKransekageFactory(THREE, track) : null;
 
   // Place cupcakes spread out, bigger ones further back so they never crowd the copy
   for (let i = 0; i < cupcakeCount; i++) {
-    const cupcake = makeCupcake(i);
+    // Christmas: every third one is a little kransekage tower
+    const cupcake = makeKransekage && i % 3 === 1 ? makeKransekage() : makeCupcake(i);
     const col = (i + 0.5) / cupcakeCount;
     const base = new THREE.Vector3(
       (col - 0.5) * spread.x * 2 + (rand() - 0.5) * 1.5,
@@ -79,14 +84,23 @@ export async function mount(canvas: HTMLCanvasElement) {
     world.add(cupcake);
   }
 
-  // ── Hearts ────────────────────────────────────────────────────────────
-  const hearts = createHearts(THREE, heartCount, track);
+  // ── Hearts (stars in the Christmas theme) ─────────────────────────────
+  const hearts = kerst ? createStars(THREE, heartCount, track) : createHearts(THREE, heartCount, track);
   const heartData = Array.from({ length: heartCount }, () => ({
     base: new THREE.Vector3((rand() - 0.5) * spread.x * 2.2, (rand() - 0.5) * spread.y * 2, (rand() - 0.5) * 6),
     phase: rand() * Math.PI * 2, amp: 0.2 + rand() * 0.4, spin: 0.25 + rand() * 0.35, scale: 0.35 + rand() * 0.45,
     angle: rand() * Math.PI * 2,
   }));
   world.add(hearts);
+
+  // ── Snow (Christmas theme) ────────────────────────────────────────────
+  const snowCount = kerst ? (small ? 40 : 90) : 0;
+  const snow = snowCount ? createSnow(THREE, snowCount, track) : null;
+  const snowData = Array.from({ length: snowCount }, () => ({
+    x: (rand() - 0.5) * spread.x * 2.4, y: (rand() - 0.5) * spread.y * 2.2, z: (rand() - 0.5) * 8,
+    speed: 0.35 + rand() * 0.5, sway: 0.2 + rand() * 0.4, phase: rand() * Math.PI * 2, scale: 0.5 + rand() * 0.9,
+  }));
+  if (snow) world.add(snow);
 
   // ── Interaction state ─────────────────────────────────────────────────
   // Mouse/pen only: a finger tap would make the whole scene lurch toward it.
@@ -163,6 +177,18 @@ export async function mount(canvas: HTMLCanvasElement) {
       hearts.setMatrixAt(i, dummy.matrix);
     });
     hearts.instanceMatrix.needsUpdate = true;
+
+    if (snow) {
+      snowData.forEach((f, i) => {
+        f.y -= f.speed * dt; // falls slowly, wraps around to the top
+        dummy.position.set(f.x + Math.sin(t * 0.6 + f.phase) * f.sway, wrapY(f.y + scrollDrift * 0.4, spread.y * 1.1), f.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(f.scale);
+        dummy.updateMatrix();
+        snow.setMatrixAt(i, dummy.matrix);
+      });
+      snow.instanceMatrix.needsUpdate = true;
+    }
 
     renderer.render(scene, camera);
   };

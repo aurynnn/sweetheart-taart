@@ -9,7 +9,7 @@
     type AanvraagItem, type ProductId,
     PRODUCTS, EVENTS, CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, TOPPERS, MINI_TYPES, KOEKJES_QTY, MINI_MAX, MAX_ITEMS,
     EMAIL_RE, isValidPhone, itemPrice, itemSummary, validateItem, formatEuro, optionLabel, productName, itemDeposit, cakeFlavor, cakeSize, layerFlavors, flavorCategory, MAX_FORM_PERSONS,
-    KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, MINI_FLAVOR_DEFAULT, miniFlavorParts, KERST_PRODUCTS, kerstProduct,
+    KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, MINI_FLAVOR_DEFAULT, miniFlavorParts, KERST_PRODUCTS, kerstProduct, KERST, kerstSlotLabel,
   } from '../../lib/catalog';
   import AanvraagCalendar from './AanvraagCalendar.svelte';
   import Confetti from './Confetti.svelte';
@@ -17,12 +17,12 @@
   import ImageDrop from './ImageDrop.svelte';
 
   // form="kerst": the short Kerstcollectie form (KERST_PRODUCTS: only cookies or the pie, a
-  // quantity and optional notes). Which one /aanvraag shows is set in Admin → Instellingen.
+  // quantity and optional notes). /aanvraag uses 'standaard', /kerst uses 'kerst' (which one is live: Admin → Instellingen).
   let { form = 'standaard' }: { form?: 'standaard' | 'kerst' } = $props();
   let isKerst = $derived(form === 'kerst');
   // Products offered on step 1, in one shape for both forms
   let PICKABLE = $derived(isKerst
-    ? KERST_PRODUCTS.map(p => ({ id: p.id as ProductId, name: p.name, tagline: p.tagline, image: p.image, icon: p.icon, from: `${formatEuro(p.price)} per ${p.unit === 'koekjes' ? 'koekje' : p.unit}` }))
+    ? KERST_PRODUCTS.map(p => ({ id: p.id as ProductId, name: p.name, tagline: p.tagline, image: p.image, icon: p.icon, from: `€${p.price} per ${p.unit}` }))
     : PRODUCTS);
   const isPickable = (id: string) => PICKABLE.some(p => p.id === id);
   // Separate drafts, so switching forms never mixes products of the other form
@@ -65,6 +65,18 @@
   let date = $state('');
   let time = $state('');
   let dayTimes = $state<string[]>([]);
+  // Kerst form: pickup only on the Christmas morning (KERST.pickupDate, own time slots)
+  // "om 10:00", or for a kerst slot "tussen 10:00 en 10:30"
+  function pickupTime(t: string) {
+    if (!isKerst) return `om ${t}`;
+    const [from, to] = kerstSlotLabel(t).split('–');
+    return `tussen ${from} en ${to}`;
+  }
+  function setKerstPickup(keepTime = false) {
+    if (!keepTime) time = '';
+    date = KERST.pickupDate;
+    dayTimes = [...KERST.pickupTimes];
+  }
   let contact = $state({ firstname: '', lastname: '', email: '', phone: '' });
   let touched = $state<Record<string, boolean>>({});
   let message = $state('');
@@ -144,6 +156,7 @@
         restored = items.length > 0 || !!contact.firstname;
       }
     } catch { /* storage unavailable — start fresh */ }
+    if (isKerst) setKerstPickup(date === KERST.pickupDate);
 
     // Deep link from a collection page: /aanvraag?product=koekjes
     const wanted = new URLSearchParams(location.search).get('product') as ProductId | null;
@@ -171,6 +184,7 @@
     items = []; date = ''; time = ''; message = ''; agreed = false;
     contact = { firstname: '', lastname: '', email: '', phone: '' };
     touched = {}; restored = false; step = 0; editor = null;
+    if (isKerst) setKerstPickup();
     clearDraft();
   }
 
@@ -375,7 +389,7 @@
       <ol class="next-steps">
         <li><span>1</span><div><strong>Ik bekijk je aanvraag</strong><p>Zo snel mogelijk, soms duurt het een paar dagen. Na 5 dagen niets gehoord? Laat het me gerust weten.</p></div></li>
         <li><span>2</span><div><strong>Je krijgt een bevestiging</strong><p>Per mail of telefoon, met de definitieve prijs{deposit ? ` en een betaallink voor het voorschot van ${formatEuro(deposit)}` : ""}.</p></div></li>
-        <li><span>3</span><div><strong>Ophalen & smullen</strong><p>{formatDate(date)} om {time}, {fullAddress}.</p><a class="route" href={directionsUrl} target="_blank" rel="noopener"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Route plannen</a></div></li>
+        <li><span>3</span><div><strong>Ophalen & smullen</strong><p>{formatDate(date)} {pickupTime(time)}, {fullAddress}.</p><a class="route" href={directionsUrl} target="_blank" rel="noopener"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Route plannen</a></div></li>
       </ol>
 
       {#if !isKerst && !items.some((i) => i.image)}
@@ -444,7 +458,7 @@
               <p class="eyebrow">Stap 1 van 4</p>
               {#if isKerst}
                 <h2 id="step-title-0">Wat mag er op je kersttafel?</h2>
-                <p class="muted">Kies kerstkoekjes, de kersttaart of allebei, en hoeveel je er wil.</p>
+                <p class="muted">Kies je kransekage en hoeveel je er wil. Te bestellen tot {KERST.orderUntilLabel}.</p>
               {:else}
                 <h2 id="step-title-0">Wat mag het zijn?</h2>
                 <p class="muted">Kies een product en stel het samen. Je kan tot {MAX_ITEMS} producten combineren.</p>
@@ -647,7 +661,7 @@
               </div>
             {:else if items.length < MAX_ITEMS}
               <p class="choose-label">{items.length ? 'Nog iets toevoegen?' : 'Kies je product'}</p>
-              <div class="product-grid" class:needs-attention={stepAttempted && items.length === 0} tabindex="-1">
+              <div class="product-grid" class:is-kerst={isKerst} class:needs-attention={stepAttempted && items.length === 0} tabindex="-1">
                 {#each PICKABLE as p, i}
                   <button type="button" class="product" onclick={() => openEditor(p.id)} in:fly={{ y: 30, duration: 500, delay: 80 * i, easing: cubicOut }}>
                     <span class="product-img">{#if p.image}<img src={p.image} alt="" loading="lazy" />{:else}<i class="fa-solid {p.icon} product-icon" aria-hidden="true"></i>{/if}</span>
@@ -670,13 +684,35 @@
             <header class="panel-head">
               <p class="eyebrow">Stap 2 van 4</p>
               <h2 id="step-title-1">Wanneer kom je ophalen?</h2>
-              <p class="muted">Kies een vrije dag en een ophaalmoment in mijn bakatelier in Oostende.</p>
+              {#if isKerst}
+                <p class="muted">Afhalen op {KERST.pickupLabel} tussen 9u en 12u in mijn bakatelier in Oostende.</p>
+              {:else}
+                <p class="muted">Kies een vrije dag en een ophaalmoment in mijn bakatelier in Oostende.</p>
+              {/if}
             </header>
 
             {#if submitError}
               <p class="alert" role="alert" transition:slide><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {submitError}</p>
             {/if}
 
+            {#if isKerst}
+              <fieldset class="field" class:needs-attention={stepAttempted && !time} tabindex="-1">
+                <legend>Ophaalmoment op {KERST.pickupLabel} <span class="req">*</span></legend>
+                <div class="times times-kerst">
+                  {#each KERST.pickupTimes as t, i}
+                    <button type="button" class="time" class:is-on={time === t} aria-pressed={time === t} onclick={() => (time = t)} in:fly={{ y: 10, delay: 40 * i, duration: 300 }}>
+                      <i class="fa-regular fa-clock" aria-hidden="true"></i>{kerstSlotLabel(t)}
+                    </button>
+                  {/each}
+                </div>
+                {#if time}
+                  <p class="picked" transition:slide><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> {formatDate(date)} {pickupTime(time)}</p>
+                {/if}
+                {#if stepAttempted && !time}
+                  <p class="error" transition:slide>Kies een ophaalmoment</p>
+                {/if}
+              </fieldset>
+            {:else}
             <div class="pickup-grid">
               <div class="field" class:needs-attention={stepAttempted && !date} tabindex="-1">
                 <span class="legend">Datum <span class="req">*</span></span>
@@ -705,6 +741,7 @@
                 {/if}
               </fieldset>
             </div>
+            {/if}
 
           <!-- ─── STEP 3: GEGEVENS ──────────────────────────────────── -->
           {:else if step === 2}
@@ -780,7 +817,7 @@
               <div class="review-row">
                 <div class="review-block">
                   <div class="review-head"><h3><i class="fa-solid fa-calendar-day" aria-hidden="true"></i> Ophalen</h3><button type="button" onclick={() => goTo(1)}>Wijzig</button></div>
-                  <p class="review-text">{formatDate(date)}<br />om {time}<br /><small>{fullAddress}</small><br /><a class="route" href={directionsUrl} target="_blank" rel="noopener"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Route plannen</a></p>
+                  <p class="review-text">{formatDate(date)}<br />{pickupTime(time)}<br /><small>{fullAddress}</small><br /><a class="route" href={directionsUrl} target="_blank" rel="noopener"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Route plannen</a></p>
                 </div>
                 <div class="review-block">
                   <div class="review-head"><h3><i class="fa-solid fa-user" aria-hidden="true"></i> Gegevens</h3><button type="button" onclick={() => goTo(2)}>Wijzig</button></div>
@@ -873,6 +910,10 @@
 
   /* Product choice */
   .product-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; border-radius: 1.25rem; outline: none; }
+  /* Kerst form: two products fill the width; taller photos cropped from the top so the whole cake shows */
+  .product-grid.is-kerst { grid-template-columns: repeat(2, 1fr); gap: 1.25rem; }
+  .product-grid.is-kerst .product-img { aspect-ratio: 5 / 4; }
+  .product-grid.is-kerst .product-img img { object-position: 50% 100%; }
   .product { position: relative; display: flex; flex-direction: column; text-align: left; background: white; border: 2px solid var(--line); border-radius: 1.25rem; overflow: hidden; cursor: pointer; font: inherit; color: inherit; padding: 0; transition: transform 400ms var(--ease-spring), border-color 250ms, box-shadow 250ms; }
   .product:focus-visible { transform: translateY(-6px); border-color: var(--pink); box-shadow: 0 18px 40px -18px rgba(212,90,106,0.45); }
   .product:active { transform: scale(0.98); border-color: var(--pink); transition-duration: 100ms; }
@@ -968,6 +1009,8 @@
 
   /* Pickup */
   .pickup-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.5rem; align-items: start; }
+  .times-kerst { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 560px) { .times-kerst { grid-template-columns: repeat(2, 1fr); } }
   .times-hint { margin: 0; padding: 1rem; border-radius: 1rem; background: var(--blush); color: var(--muted); font-size: 0.9rem; }
   .times { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
   .time { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.9rem; border-radius: 1rem; border: 1.5px solid var(--line); background: white; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; transition: all 250ms var(--ease-spring); }
@@ -1056,7 +1099,7 @@
     /* 44px touch targets for the small icon buttons */
     .cart-actions button, .icon-btn { width: 2.75rem; height: 2.75rem; }
     .chip { padding: 0.65rem 1rem; }
-    .product-grid { grid-template-columns: 1fr; }
+    .product-grid, .product-grid.is-kerst { grid-template-columns: 1fr; }
     .product { flex-direction: row; align-items: stretch; }
     .product-img { aspect-ratio: auto; width: 7.5rem; flex-shrink: 0; }
     .product-add { top: auto; bottom: 0.7rem; }
