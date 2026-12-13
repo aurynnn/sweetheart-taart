@@ -187,16 +187,6 @@
 /* The shine sweep needs overflow: hidden, the decoration needs to stick out: no shine at Christmas */
 .btn-kerst.btn-shine::before { display: none; }
 
-/* Gold tree icon that sways and glows */
-.btn-kerst .fa-tree,
-.floating-cta.btn-kerst i.fa-tree {
-  color: #f6dc8c;
-  filter: drop-shadow(0 0 4px rgba(246, 220, 140, 0.8));
-  transform-origin: 50% 90%;
-  animation: kerst-sway 2.8s ease-in-out infinite;
-}
-@keyframes kerst-sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
-
 /* Santa hat on the top-right corner */
 .kerst-hat {
   position: absolute;
@@ -267,6 +257,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn-kerst, .btn-kerst .fa-tree, .kerst-hat, .kerst-bulb { animation: none !important; }
+  .btn-kerst, .kerst-hat, .kerst-bulb { animation: none !important; }
   .btn-kerst:hover { transform: none; }
 }
