@@ -23,6 +23,26 @@ export const STATUS_DONE: Record<string, string> = {
   pending: 'terug op in afwachting',
 };
 
+/** Asks for confirmation, then permanently deletes an order. Returns null when not deleted. */
+export async function deleteOrderConfirmed(orderId: string, who = ''): Promise<{ customerRemoved: boolean } | null> {
+  const label = who ? `${orderId} (${who})` : orderId;
+  if (!confirm(`Aanvraag ${label} definitief verwijderen?\n\nDe aanvraag, de producten, voorbeeldfoto's en het agenda-item worden gewist. Dit kan niet ongedaan gemaakt worden.\n\nGebruik dit voor testbestellingen. Een echte bestelling die niet doorgaat zet je beter op "Annuleer".`)) return null;
+  try {
+    const res = await fetch('/api/orders', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.error || String(res.status));
+    toast(`Aanvraag ${orderId} verwijderd${data.customerRemoved ? ' (en de klant, die geen andere aanvragen had)' : ''}`);
+    return { customerRemoved: !!data.customerRemoved };
+  } catch (e) {
+    toast(`Verwijderen van ${orderId} mislukt: ${(e as Error).message}`, 'error');
+    return null;
+  }
+}
+
 /** PATCH a status and toast the result. Returns true on success. */
 export async function updateStatus(orderId: string, status: string, { silent = false } = {}): Promise<boolean> {
   try {

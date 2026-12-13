@@ -2,11 +2,13 @@
 // (markup: components/admin/orders/OrderModal.astro). Used by the dashboard and Todo page.
 
 import { STATUS_CONFIG, renderOrderDetail, esc, type Order } from '../../lib/orders';
-import { updateStatus } from './toast';
+import { updateStatus, deleteOrderConfirmed } from './toast';
 
 interface Options {
   /** Called after the status was changed from inside the modal */
   onStatusChanged?: (orderId: string, status: string) => void;
+  /** Called after the order was deleted from inside the modal */
+  onDeleted?: (orderId: string, result: { customerRemoved: boolean }) => void;
 }
 
 let current: Order | null = null;
@@ -46,13 +48,23 @@ export function closeOrderModal() {
   current = null;
 }
 
-export function initOrderModal({ onStatusChanged }: Options = {}) {
+export function initOrderModal({ onStatusChanged, onDeleted }: Options = {}) {
   $('closeOrderModalBtn')?.addEventListener('click', closeOrderModal);
   $('closeOrderModalBtn2')?.addEventListener('click', closeOrderModal);
   $('orderModal')?.addEventListener('click', (e) => {
     if ((e.target as Element).classList.contains('modal-overlay')) closeOrderModal();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOrderModal(); });
+  $('deleteOrderBtn')?.addEventListener('click', async () => {
+    if (!current) return;
+    const id = current.id;
+    const who = [current.customer?.firstname, current.customer?.lastname].filter(Boolean).join(' ');
+    const result = await deleteOrderConfirmed(id, who);
+    if (result) {
+      closeOrderModal();
+      onDeleted?.(id, result);
+    }
+  });
   $('updateStatusBtn')?.addEventListener('click', async () => {
     const status = ($('orderStatusAction') as HTMLSelectElement | null)?.value;
     if (!status || !current) return;
