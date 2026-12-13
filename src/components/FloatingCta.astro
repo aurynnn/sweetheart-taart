@@ -2,6 +2,7 @@
 // Floating "Start je aanvraag" button: appears once the visitor scrolls past the first
 // screen and hides again near the footer so it never covers the contact details.
 // On phones it becomes a wide, thumb-reachable bar at the bottom of the screen.
+import KerstDecor from './ui/KerstDecor.astro';
 import { orderPath } from '../lib/orderForm';
 const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 const kerst = orderHref === '/kerst';
@@ -9,6 +10,7 @@ const label = orderHref === '/kerst' ? 'Bestel je kransekage' : 'Start je aanvra
 ---
 
 <a href={orderHref} id="floating-cta" class:list={["floating-cta btn-shine", { "btn-kerst": kerst }]} aria-label={label}>
+  {kerst && <KerstDecor kind="hat" />}
   <i class={`fa-solid ${kerst ? 'fa-tree' : 'fa-cake-candles'}`} aria-hidden="true"></i>
   <span>{label}</span>
 </a>

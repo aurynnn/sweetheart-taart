@@ -1,0 +1,44 @@
+---
+// Christmas decoration that hangs on the OUTSIDE of a "Bestellen" button while the Kerstcollectie
+// is on (the button gets .btn-kerst). Place it inside the <a>; styles in styles/partials/components.css.
+//   kind="hat"    a Santa hat on the top-right corner (big hero button, floating button)
+//   kind="lights" a string of twinkling fairy lights around the button + a holly sprig (header, menu)
+interface Props { kind: 'hat' | 'lights' }
+const { kind } = Astro.props;
+// Bulbs around the pill: five along the top (pointing up), one at each end, five along the bottom
+const XS = [14, 32, 50, 68, 86];
+const BULBS = [
+  ...XS.map((x) => `left:${x}%;top:0;--r:180deg`),
+  'left:100%;top:50%;--r:-90deg',
+  ...[...XS].reverse().map((x) => `left:${x}%;top:100%;--r:0deg`),
+  'left:0;top:50%;--r:90deg',
+];
+---
+
+{kind === 'hat' ? (
+  <span class="kerst-hat" aria-hidden="true">
+    <svg viewBox="0 0 64 56" width="64" height="56">
+      <path d="M9 42 C 11 20, 28 5, 47 9 C 56 11, 60 20, 57 29 C 53 24, 47 22, 43 25 C 46 31, 48 37, 50 42 Z" fill="#d62f3c" />
+      <path d="M14 40 C 17 25, 28 14, 41 13" stroke="#ff6b74" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.55" />
+      <rect x="4" y="38" width="52" height="13" rx="6.5" fill="#fff" />
+      <rect x="4" y="38" width="52" height="13" rx="6.5" fill="url(#kerst-fur)" opacity="0.35" />
+      <circle cx="57" cy="30" r="6.5" fill="#fff" />
+      <defs>
+        <linearGradient id="kerst-fur" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#c9d6e3" />
+        </linearGradient>
+      </defs>
+    </svg>
+  </span>
+) : (
+  <span class="kerst-lights" aria-hidden="true">
+    <span class="kerst-wire"></span>
+    {BULBS.map((pos, i) => <span class="kerst-bulb" style={`${pos};--i:${i}`}></span>)}
+    <svg class="kerst-holly" viewBox="0 0 40 28" width="40" height="28">
+      <path d="M20 16 C 14 6, 6 6, 1 9 C 5 10, 5 13, 3 15 C 7 15, 8 18, 7 20 C 12 18, 17 19, 20 16 Z" fill="#2f7d4a" />
+      <path d="M20 16 C 26 6, 34 6, 39 9 C 35 10, 35 13, 37 15 C 33 15, 32 18, 33 20 C 28 18, 23 19, 20 16 Z" fill="#256b3d" />
+      <circle cx="17" cy="17" r="3.6" fill="#d62f3c" /><circle cx="23" cy="17" r="3.6" fill="#e63946" /><circle cx="20" cy="12.5" r="3.6" fill="#c8232f" />
+      <circle cx="16" cy="16" r="1" fill="#fff" opacity="0.7" /><circle cx="22" cy="16" r="1" fill="#fff" opacity="0.7" />
+    </svg>
+  </span>
+)}
