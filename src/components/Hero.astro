@@ -13,6 +13,7 @@ const {
   showCTA = true
 } = Astro.props;
 import KerstDecor from './ui/KerstDecor.astro';
+import KerstSnow from './ui/KerstSnow.astro';
 import { orderPath } from '../lib/orderForm';
 const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 const kerst = orderHref === '/kerst';
@@ -44,6 +45,9 @@ const kerst = orderHref === '/kerst';
     <!-- Dark overlay so text remains readable -->
     <div class="absolute inset-0 bg-gradient-to-b from-[var(--color-bg)]/70 via-[var(--color-bg)]/50 to-[var(--color-bg)]/85"></div>
   </div>
+
+  <!-- Gentle snow while the Kerstcollectie is on (Admin → Instellingen → Bestelformulier) -->
+  {kerst && <KerstSnow />}
 
   <!-- Content: CSS load animation, visible without waiting for any script -->
   <div class="container relative z-10 text-center py-28 sm:py-32 px-4">
@@ -94,6 +98,14 @@ const kerst = orderHref === '/kerst';
     color: #ffffff;
     text-shadow: 1.5px 1.5px 0px #ffcce0, -0.5px -0.5px 0px #ffcce0, 0.5px -0.5px 0px #ffcce0, -0.5px 0.5px 0px #ffcce0, 0px 0px 10px #ffccd5, 0px 0px 20px #ffd9e6, 0px 0px 40px #ffe4ed, 0px 0px 60px #fff0f5;
   }
+  /* Safari draws a play button over a video whose autoplay is blocked (iOS Low Power Mode):
+     hide it, the poster shows instead and heroVideo.ts starts the video on the first tap */
+  #heroVideo::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+  /* one rule each: a browser drops a whole selector list if it doesn't know one of them */
+  #heroVideo::-webkit-media-controls { display: none !important; }
+  #heroVideo::-webkit-media-controls-panel { display: none !important; }
+  #heroVideo::-webkit-media-controls-overlay-play-button { display: none !important; }
+  #heroVideo { pointer-events: none; }
   .scroll-hint { bottom: calc(2rem + env(safe-area-inset-bottom, 0px)); }
   /* Short screens (landscape phones): the hint would collide with the CTA */
   @media (max-height: 560px) { .scroll-hint { display: none; } }

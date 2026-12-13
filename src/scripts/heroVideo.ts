@@ -44,6 +44,15 @@ export function initHeroVideo(video: HTMLVideoElement) {
   };
   new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; sync(); }).observe(video);
   document.addEventListener('visibilitychange', sync);
+
+  // iOS Low Power Mode (and some iPad settings) block autoplay even for muted video; Safari then
+  // offers its own play button (hidden in Hero.astro). Start the video on the visitor's first
+  // touch/click anywhere instead — play() is allowed inside a user gesture.
+  const kick = () => {
+    if (video.paused && onScreen && !document.hidden) video.play().catch(() => {});
+    if (!video.paused) ['touchend', 'click', 'keydown'].forEach((t) => document.removeEventListener(t, kick));
+  };
+  ['touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, kick, { passive: true }));
 }
 
 const hero = document.getElementById('heroVideo');
