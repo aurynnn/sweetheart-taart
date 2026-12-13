@@ -7,6 +7,7 @@ import MobileMenu from './MobileMenu.astro';
 const pathname = Astro.url.pathname;
 import { orderPath } from '../lib/orderForm';
 const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
+const kerst = orderHref === '/kerst';
 ---
 
 <header id="main-header">
@@ -38,8 +39,8 @@ const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcoll
       </div>
 
       <!-- CTA (Desktop) -->
-      <a href={orderHref} class="hidden lg:flex btn btn-primary text-sm btn-shine" data-magnetic="0.25" title="Vrijblijvende aanvraag — je betaalt pas na bevestiging">
-        Bestellen
+      <a href={orderHref} class:list={["hidden lg:flex btn btn-primary text-sm btn-shine", { "btn-kerst": kerst }]} data-magnetic="0.25" title="Vrijblijvende aanvraag — je betaalt pas na bevestiging">
+        {kerst && <i class="fa-solid fa-tree" aria-hidden="true"></i>} Bestellen
       </a>
 
       <!-- Mobile Menu Toggle -->

@@ -137,3 +137,22 @@
     max-width: var(--max-width-prose);
   }
 }
+
+/* Outside @layer on purpose: must beat the unlayered header/floating-button styles */
+/* Christmas "Bestellen" (while the Kerstcollectie is on): festive red with a soft gold edge */
+.btn.btn-kerst,
+#main-header .btn.btn-primary.btn-kerst,
+#main-header.scrolled .btn.btn-primary.btn-kerst,
+.floating-cta.btn-kerst {
+  background: linear-gradient(135deg, #d94a4f, #c8323f 55%, #a61e2d);
+  border-color: #e9c46a;
+  color: #fff;
+  box-shadow: 0 10px 26px -10px rgba(166, 30, 45, 0.7), inset 0 0 0 1px rgba(233, 196, 106, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.btn.btn-kerst:hover,
+#main-header .btn.btn-primary.btn-kerst:hover,
+.floating-cta.btn-kerst:hover {
+  background: linear-gradient(135deg, #e0575c, #cf3a47 55%, #b0222f);
+  box-shadow: 0 14px 32px -10px rgba(166, 30, 45, 0.8), inset 0 0 0 1px rgba(233, 196, 106, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.btn-kerst .fa-tree { color: #f6dc8c; }
