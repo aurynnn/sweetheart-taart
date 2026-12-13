@@ -5,6 +5,7 @@ import { SITE } from '../config/site';
 import { NAV_LINKS, isCurrent } from '../config/navigation';
 
 const pathname = Astro.url.pathname;
+import KerstDecor from './ui/KerstDecor.astro';
 import { orderPath } from '../lib/orderForm';
 const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 const kerst = orderHref === '/kerst';
@@ -40,7 +41,7 @@ const kerst = orderHref === '/kerst';
 
     <div class="mm-cta">
       <a href={orderHref} class:list={["btn btn-primary btn-shine w-full", { "btn-kerst": kerst }]}>
-        <i class={`fa-solid ${kerst ? 'fa-tree' : 'fa-cake-candles'}`} aria-hidden="true"></i> Bestellen
+        {kerst && <KerstDecor kind="lights" />}<i class={`fa-solid ${kerst ? 'fa-tree' : 'fa-cake-candles'}`} aria-hidden="true"></i> Bestellen
       </a>
       <a href={SITE.reviewUrl} target="_blank" rel="noopener" class="btn btn-ghost w-full mt-2">
         <i class="fa-solid fa-star text-[#F5B83D]" aria-hidden="true"></i> Laat een review achter

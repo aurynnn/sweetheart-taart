@@ -13,16 +13,16 @@ export const OCCASIONS = [
 
 export const STEPS = [
   {
+    title: 'Prik een datum',
+    text: 'Kies eerst wanneer je je bestelling ophaalt: de kalender toont live welke dagen en ophaalmomenten nog vrij zijn.',
+    icon: 'fa-calendar-check',
+    image: '/images/cards/cupcakes-640.webp',
+  },
+  {
     title: 'Kies je lekkers',
     text: 'Feesttaart, koekjes of mini-gebak — combineer gerust. Kies gelegenheid, aantal personen en smaak.',
     icon: 'fa-cake-candles',
     image: '/images/cards/trouwtaart-640.webp',
-  },
-  {
-    title: 'Prik een datum',
-    text: 'De kalender toont live welke dagen en ophaalmomenten nog vrij zijn.',
-    icon: 'fa-calendar-check',
-    image: '/images/cards/cupcakes-640.webp',
   },
   {
     title: 'Maak het persoonlijk',
