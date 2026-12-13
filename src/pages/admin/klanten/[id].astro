@@ -129,7 +129,7 @@ const anonymized = isAnonymized(customer.email);
   import { toast } from '../../../scripts/admin/toast';
 
   const orders: any[] = JSON.parse(document.getElementById('customer-orders')?.textContent || '[]');
-  initOrderModal({ onStatusChanged: () => setTimeout(() => location.reload(), 800) });
+  initOrderModal({ onStatusChanged: () => setTimeout(() => location.reload(), 800), onDeleted: (_id, { customerRemoved }) => setTimeout(() => (customerRemoved ? location.assign('/admin/klanten') : location.reload()), 800) });
   const customerId = (document.getElementById('customerId') as HTMLInputElement).value;
 
   document.addEventListener('click', async (e) => {

@@ -482,7 +482,7 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
   const ordersReady = fetch('/api/orders').then((r) => r.json()).then((d) => (allOrders = d)).catch(() => []);
 
   // ── Order detail modal (shared with the Todo page) ─────────────────
-  initOrderModal({ onStatusChanged: () => setTimeout(() => location.reload(), 800) });
+  initOrderModal({ onStatusChanged: () => setTimeout(() => location.reload(), 800), onDeleted: () => setTimeout(() => location.reload(), 800) });
   async function openModal(orderId: string) {
     await ordersReady;
     const order = allOrders.find((o: any) => o.id === orderId);

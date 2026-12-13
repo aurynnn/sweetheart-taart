@@ -5,6 +5,7 @@ import { listOrders } from '../../../lib/orderRepo';
 import { notifyNewAanvraag, notifyStatusChange } from '../../../lib/email';
 import { getDayAvailability } from '../../../lib/availability';
 import { getOrderForm, productsFor } from '../../../lib/orderForm';
+import { deleteOrder } from '../../../lib/orderDelete';
 import { syncOrder } from '../../../lib/googleCalendar';
 import { inBackground } from '../../../lib/background';
 import { clientIp } from '../../../lib/auth';
@@ -252,5 +253,21 @@ export const PATCH: APIRoute = async ({ request, locals }) => {
     return json({ success: true, ...mail });
   } catch (error: any) {
     return json({ success: false, error: error?.message }, 500);
+  }
+};
+
+// Admin only (middleware: every method except POST needs a login). Permanently removes an order,
+// e.g. a test order; see src/lib/orderDelete.ts for what goes with it.
+export const DELETE: APIRoute = async ({ request }) => {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const orderId = typeof body?.orderId === 'string' ? body.orderId.trim() : '';
+    if (!orderId) return json({ success: false, error: 'orderId is verplicht' }, 400);
+    const result = await deleteOrder(orderId);
+    if (!result.deleted) return json({ success: false, error: 'Aanvraag niet gevonden' }, 404);
+    return json({ success: true, ...result });
+  } catch (error: any) {
+    console.error('[api/orders] DELETE failed:', error);
+    return json({ success: false, error: 'Verwijderen mislukt' }, 500);
   }
 };

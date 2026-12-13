@@ -126,10 +126,10 @@ import NewOrderModal from '../../components/admin/orders/NewOrderModal.astro';
 </style>
 
 <script>
-  import { getOrders, setOrders, setCurrentOrderId, STATUS_CONFIG, renderOrderDetail } from '../../lib/orders';
+  import { getOrders, setOrders, setCurrentOrderId, getCurrentOrderId, STATUS_CONFIG, renderOrderDetail } from '../../lib/orders';
   import { productName } from '../../lib/catalog';
   import { formatDate, formatDateTime, todayIso } from '../../lib/dates';
-  import { updateStatus } from '../../scripts/admin/toast';
+  import { updateStatus, deleteOrderConfirmed } from '../../scripts/admin/toast';
 
   // ── Config ─────────────────────────────────────────────────────────────────
   const PER_PAGE = 20;
@@ -481,6 +481,20 @@ import NewOrderModal from '../../components/admin/orders/NewOrderModal.astro';
     if (id && orderId) {
       await patchStatus(orderId, id);
       closeModal();
+    }
+  });
+
+  // Delete from modal (test orders)
+  document.getElementById('deleteOrderBtn')?.addEventListener('click', async () => {
+    const orderId = getCurrentOrderId();
+    if (!orderId) return;
+    const o: any = getOrders().find((x: any) => x.id === orderId);
+    const who = [o?.customer?.firstname, o?.customer?.lastname].filter(Boolean).join(' ');
+    if (await deleteOrderConfirmed(orderId, who)) {
+      setOrders(getOrders().filter((x: any) => x.id !== orderId));
+      closeModal();
+      updateStats();
+      renderPage();
     }
   });
 
