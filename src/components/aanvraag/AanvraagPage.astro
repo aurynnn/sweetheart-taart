@@ -57,9 +57,13 @@ const faqs = [
         </span>
         <SplitHeading class="aanvraag-title" text={isKerst ? 'Bestel je kransekage' : 'Vraag jouw taart aan'} />
         <p class="aanvraag-sub animate-on-load stagger-2">
-          {isKerst
+          <span class="sub-long">{isKerst
             ? `Te bestellen tot ${KERST.orderUntilLabel}. Afhalen op ${KERST.pickupLabel} tussen 9u en 12u.`
-            : 'Kies je ophaalmoment, stel je product samen en ik neem snel contact met je op.'}
+            : 'Kies je ophaalmoment, stel je product samen en ik neem snel contact met je op.'}</span>
+          <!-- Phones: a short version, so the form starts higher on the screen -->
+          <span class="sub-short">{isKerst
+            ? `Bestellen tot ${KERST.orderUntilShort} · afhalen ${KERST.pickupShort}, 9u–12u`
+            : 'Kies je moment en je taart, ik bel of mail je snel.'}</span>
         </p>
         <ul class="trust animate-on-load stagger-3" aria-label="Goed om te weten">
           {isKerst
@@ -223,10 +227,19 @@ background: var(--hero-bg);
     .faq-grid { grid-template-columns: 1fr; gap: 2rem; }
     .aanvraag-hero { padding: 7.5rem 0 6rem; }
   }
+  .sub-short { display: none; }
+  /* Phones: a compact header so the form starts high on the screen — no pill, no trust
+     list, a smaller title and the short subtitle */
+  @media (max-width: 640px) {
+    .aanvraag-hero { padding: 6rem 0 4.75rem; } /* the fixed header is 5rem */
+    .hero-pill, .trust { display: none; }
+    .aanvraag-title { font-size: clamp(2.1rem, 9vw, 2.6rem); margin: 0 0 0.4rem; }
+    .aanvraag-sub { font-size: 0.98rem; }
+    .sub-long { display: none; }
+    .sub-short { display: inline; }
+    .hero-wave { height: 36px; }
+  }
   @media (max-width: 480px) {
-    .aanvraag-hero { padding: 6.5rem 0 5.5rem; }
-    .aanvraag-sub { font-size: 1.05rem; }
-    .trust { gap: 0.4rem 1rem; font-size: 0.85rem; }
     /* The wizard gets the full width on small phones */
     .wizard-card { border-radius: 1.25rem; margin-inline: -0.25rem; }
     .call-card { display: flex; }

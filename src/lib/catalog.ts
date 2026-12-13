@@ -60,8 +60,10 @@ export const KERST_PRODUCTS: KerstProduct[] = [
 export const KERST = {
   orderUntil: '2026-12-20',
   orderUntilLabel: 'zondag 20 december',
+  orderUntilShort: '20/12',
   pickupDate: '2026-12-24',
   pickupLabel: 'donderdag 24 december',
+  pickupShort: '24/12',
   pickupTimes: ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30'],
 };
 
