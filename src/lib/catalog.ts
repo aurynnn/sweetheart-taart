@@ -39,6 +39,8 @@ export interface KerstProduct {
   id: KerstProductId; name: string; tagline: string; image: string; icon: string;
   /** Price per piece */
   price: number;
+  /** Square JPG for e-mails (mail apps don't all show WebP), served from the site */
+  emailImage: string;
   /** e.g. "30–34 porties", shown on the card and in the summary */
   portions: string;
   qty: { min: number; step: number; max: number };
@@ -48,9 +50,9 @@ export interface KerstProduct {
 
 export const KERST_PRODUCTS: KerstProduct[] = [
   { id: 'kransekage-groot', name: 'Kransekage groot', tagline: 'De feestelijke kransekage-toren · 30–34 porties', image: '/images/cards/kransekage-groot-640.webp', icon: 'fa-cake-candles',
-    price: 75, portions: '30–34 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
+    emailImage: '/images/cards/kransekage-groot-email.jpg', price: 75, portions: '30–34 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
   { id: 'kransekage-medium', name: 'Kransekage medium', tagline: 'Dezelfde lekkernij, kleiner · 8–10 porties', image: '/images/cards/kransekage-medium-640.webp', icon: 'fa-cake-candles',
-    price: 26, portions: '8–10 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
+    emailImage: '/images/cards/kransekage-medium-email.jpg', price: 26, portions: '8–10 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
 ];
 
 /** Ordering closes after `orderUntil` (inclusive, Belgian time); pickup on `pickupDate` at
