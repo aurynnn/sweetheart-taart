@@ -5,6 +5,8 @@ import Logo from './ui/Logo.astro';
 import MobileMenu from './MobileMenu.astro';
 
 const pathname = Astro.url.pathname;
+import { orderPath } from '../lib/orderForm';
+const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 ---
 
 <header id="main-header">
@@ -36,7 +38,7 @@ const pathname = Astro.url.pathname;
       </div>
 
       <!-- CTA (Desktop) -->
-      <a href="/aanvraag" class="hidden lg:flex btn btn-primary text-sm btn-shine" data-magnetic="0.25" title="Vrijblijvende aanvraag — je betaalt pas na bevestiging">
+      <a href={orderHref} class="hidden lg:flex btn btn-primary text-sm btn-shine" data-magnetic="0.25" title="Vrijblijvende aanvraag — je betaalt pas na bevestiging">
         Bestellen
       </a>
 

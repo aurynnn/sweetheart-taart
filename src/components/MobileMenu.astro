@@ -5,6 +5,8 @@ import { SITE } from '../config/site';
 import { NAV_LINKS, isCurrent } from '../config/navigation';
 
 const pathname = Astro.url.pathname;
+import { orderPath } from '../lib/orderForm';
+const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 ---
 
 <div id="mobile-menu" class="mobile-menu" role="dialog" aria-modal="true" aria-label="Menu" data-lenis-prevent>
@@ -36,7 +38,7 @@ const pathname = Astro.url.pathname;
     </nav>
 
     <div class="mm-cta">
-      <a href="/aanvraag" class="btn btn-primary btn-shine w-full">
+      <a href={orderHref} class="btn btn-primary btn-shine w-full">
         <i class="fa-solid fa-cake-candles" aria-hidden="true"></i> Bestellen
       </a>
       <a href={SITE.reviewUrl} target="_blank" rel="noopener" class="btn btn-ghost w-full mt-2">

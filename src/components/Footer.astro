@@ -1,5 +1,7 @@
 ---
 import { SITE } from '../config/site';
+import { orderPath } from '../lib/orderForm';
+const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 const currentYear = new Date().getFullYear();
 
 const socialLinks = [
@@ -12,7 +14,7 @@ const quickLinks = [
   { href: '/feestcollectie', label: 'Feestcollectie' },
   { href: '/mini-collectie', label: 'Mini-collectie' },
   { href: '/koekjescollectie', label: 'Koekjes' },
-  { href: '/aanvraag', label: 'Aanvraag indienen' },
+  { href: orderHref, label: orderHref === '/kerst' ? 'Kerst bestellen' : 'Aanvraag indienen' },
 ];
 
 const infoLinks = [

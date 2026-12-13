@@ -2,6 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import { orderPath } from '../lib/orderForm';
+const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
 ---
 
 <Layout title="Pagina niet gevonden">
@@ -32,7 +34,7 @@ import Footer from '../components/Footer.astro';
           <a href="/" class="btn btn-primary">
             Terug naar home
           </a>
-          <a href="/aanvraag" class="btn btn-secondary">
+          <a href={orderHref} class="btn btn-secondary">
             Aanvraag starten
           </a>
         </div>
@@ -50,7 +52,7 @@ import Footer from '../components/Footer.astro';
             <a href="/koekjescollectie" class="px-4 py-2 bg-[var(--color-secondary)] text-[var(--color-primary)] rounded-full text-sm hover:bg-[var(--color-primary)] hover:text-white transition-colors">
               Koekjes
             </a>
-            <a href="/aanvraag" class="px-4 py-2 bg-[var(--color-secondary)] text-[var(--color-primary)] rounded-full text-sm hover:bg-[var(--color-primary)] hover:text-white transition-colors">
+            <a href={orderHref} class="px-4 py-2 bg-[var(--color-secondary)] text-[var(--color-primary)] rounded-full text-sm hover:bg-[var(--color-primary)] hover:text-white transition-colors">
               Aanvraag doen
             </a>
           </div>

@@ -6,10 +6,16 @@ import CalendarConnection from '../../components/admin/calendar/CalendarConnecti
 import { getConnection, googleConfigured } from '../../lib/googleCalendar';
 import { getFeedToken } from '../../lib/calendarFeed';
 
-import { getOrderForm } from '../../lib/orderForm';
+import { getOrderForm, FORM_PATHS } from '../../lib/orderForm';
 
 const calendarConnection = await getConnection();
 const orderForm = await getOrderForm();
+const FORMS = [
+  { value: 'standaard', path: FORM_PATHS.standaard, icon: 'fa-cake-candles', title: 'Gewoon aanvraagformulier',
+    text: 'Feesttaart, koekjes en mini-gebak, volledig op maat.' },
+  { value: 'kerst', path: FORM_PATHS.kerst, icon: 'fa-tree', title: 'Kerstcollectie',
+    text: 'Enkel de kransekage (groot of medium). Bestellen tot 20 december, afhalen 24 december.' },
+];
 const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t}.ics`).catch(() => null);
 ---
 
@@ -17,27 +23,24 @@ const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t
   <div class="settings-section" id="bestelformulier">
     <h2>Bestelformulier</h2>
     <p class="section-description">
-      Kies welk formulier klanten zien op <a href="/aanvraag" target="_blank" rel="noopener">/aanvraag</a>. Bestellingen komen gewoon binnen bij Aanvragen.
+      Kies welk formulier klanten kunnen gebruiken. Het andere staat uit: wie dat adres opent, komt automatisch op het actieve formulier. Bestellingen komen gewoon binnen bij Aanvragen.
     </p>
     <div class="settings-card">
-      <div class="setting-row">
-        <div class="setting-info">
-          <strong>Kerstcollectie</strong>
-          <span id="orderFormHint">{orderForm === 'kerst'
-            ? 'Aan: klanten kunnen enkel kerstkoekjes of de kersttaart bestellen. Het gewone formulier staat uit.'
-            : 'Uit: klanten zien het gewone aanvraagformulier (feesttaart, koekjes, mini-gebak).'}</span>
-        </div>
-        <label class="toggle" title="Kerstcollectie aan/uit">
-          <input type="checkbox" id="orderFormToggle" checked={orderForm === 'kerst'} aria-describedby="orderFormHint" />
-          <span class="slider"></span>
-        </label>
+      <div class="form-choices" role="radiogroup" aria-label="Actief bestelformulier">
+        {FORMS.map((f) => (
+          <label class="form-choice">
+            <input type="radio" name="orderForm" value={f.value} checked={orderForm === f.value} />
+            <span class="form-choice-body">
+              <span class="form-choice-title"><i class={`fa-solid ${f.icon}`} aria-hidden="true"></i> {f.title} <span class="live-badge">Actief</span></span>
+              <span class="form-choice-text">{f.text}</span>
+              <span class="form-choice-links">
+                <code>{f.path}</code> · <a href={`${f.path}?voorbeeld`} target="_blank" rel="noopener">Bekijken</a>
+              </span>
+            </span>
+          </label>
+        ))}
       </div>
       <p class="toggle-status" id="orderFormStatus" role="status" aria-live="polite"></p>
-      <p class="preview-links">
-        Eerst bekijken? <a href="/aanvraag?voorbeeld=kerst" target="_blank" rel="noopener">Voorbeeld kerstformulier</a>
-        · <a href="/aanvraag?voorbeeld=standaard" target="_blank" rel="noopener">Voorbeeld gewoon formulier</a>
-        <small>(enkel zichtbaar voor jou als je ingelogd bent)</small>
-      </p>
     </div>
   </div>
 
@@ -60,17 +63,13 @@ const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t
 </AdminLayout>
 
 <script>
-  // Bestelformulier switch: saved right away
-  const formToggle = document.getElementById('orderFormToggle') as HTMLInputElement | null;
-  const formHint = document.getElementById('orderFormHint');
+  // Bestelformulier: the chosen form is saved right away
+  const formRadios = [...document.querySelectorAll<HTMLInputElement>('input[name="orderForm"]')];
   const formStatus = document.getElementById('orderFormStatus');
-  const HINTS = {
-    kerst: 'Aan: klanten kunnen enkel kerstkoekjes of de kersttaart bestellen. Het gewone formulier staat uit.',
-    standaard: 'Uit: klanten zien het gewone aanvraagformulier (feesttaart, koekjes, mini-gebak).',
-  };
-  formToggle?.addEventListener('change', async () => {
-    const form = formToggle.checked ? 'kerst' : 'standaard';
-    formToggle.disabled = true;
+  let savedForm = formRadios.find((r) => r.checked)?.value;
+  formRadios.forEach((radio) => radio.addEventListener('change', async () => {
+    const form = radio.value;
+    formRadios.forEach((r) => (r.disabled = true));
     if (formStatus) formStatus.textContent = 'Bezig met opslaan…';
     try {
       const res = await fetch('/admin/api/order-form', {
@@ -79,15 +78,15 @@ const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t
         body: JSON.stringify({ form }),
       });
       if (!res.ok) throw new Error(String(res.status));
-      if (formHint) formHint.textContent = HINTS[form];
-      if (formStatus) formStatus.textContent = form === 'kerst' ? '✓ Kerstformulier staat aan' : '✓ Gewoon formulier staat aan';
+      savedForm = form;
+      if (formStatus) formStatus.textContent = form === 'kerst' ? '✓ Kerstcollectie staat aan (/kerst)' : '✓ Gewoon aanvraagformulier staat aan (/aanvraag)';
     } catch {
-      formToggle.checked = !formToggle.checked;
+      formRadios.forEach((r) => (r.checked = r.value === savedForm));
       if (formStatus) formStatus.textContent = 'Opslaan mislukt, probeer opnieuw.';
     } finally {
-      formToggle.disabled = false;
+      formRadios.forEach((r) => (r.disabled = false));
     }
-  });
+  }));
 </script>
 
 <style>
@@ -195,8 +194,21 @@ input:checked + .slider:before {
   transform: translateX(20px);
 }
 
-#bestelformulier .preview-links { margin: 0.5rem 0 0; font-size: 0.8125rem; color: #64748b; }
-#bestelformulier .preview-links a { color: #e11d48; text-decoration: underline; }
+#bestelformulier .form-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+@media (max-width: 640px) { #bestelformulier .form-choices { grid-template-columns: 1fr; } }
+.form-choice { display: flex; gap: 0.75rem; align-items: flex-start; padding: 1rem; border: 1.5px solid #e2e8f0; border-radius: 0.875rem; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.form-choice:hover { border-color: #fda4af; }
+.form-choice:has(input:checked) { border-color: #e11d48; background: #fff1f2; }
+.form-choice input { margin-top: 0.2rem; accent-color: #e11d48; width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+.form-choice input:focus-visible { outline: 2px solid #e11d48; outline-offset: 2px; }
+.form-choice-body { display: flex; flex-direction: column; gap: 0.3rem; }
+.form-choice-title { font-weight: 600; color: #0f172a; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.form-choice-title i { color: #e11d48; }
+.live-badge { display: none; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: white; background: #16a34a; border-radius: 999px; padding: 0.1rem 0.5rem; }
+.form-choice:has(input:checked) .live-badge { display: inline-block; }
+.form-choice-text { font-size: 0.8125rem; color: #64748b; }
+.form-choice-links { font-size: 0.8125rem; color: #64748b; }
+.form-choice-links a { color: #e11d48; text-decoration: underline; }
 #bestelformulier .section-description a { color: #e11d48; text-decoration: underline; }
 .toggle-status { margin: 0.75rem 0 0; font-size: 0.8125rem; color: #64748b; min-height: 1.2em; }
 .toggle input:focus-visible + .slider { outline: 2px solid #e11d48; outline-offset: 2px; }
