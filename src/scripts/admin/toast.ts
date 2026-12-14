@@ -52,9 +52,9 @@ export async function updateStatus(orderId: string, status: string, { silent = f
       body: JSON.stringify({ orderId, status }),
     });
     if (!res.ok) throw new Error(String(res.status));
-    const { emailed, to, reason } = await res.json();
+    const { emailed, to, reason, note } = await res.json();
     if (!silent) {
-      const mailInfo = emailed ? ` · mail verstuurd naar ${to}` : reason ? ` · geen mail: ${reason}` : '';
+      const mailInfo = emailed ? ` · mail verstuurd naar ${to}` : reason ? ` · geen mail: ${reason}` : note ? ` · ${note}` : '';
       toast(`Aanvraag ${orderId} ${STATUS_DONE[status] ?? status}${mailInfo}`, emailed || !reason ? 'ok' : 'error');
     }
     return true;
