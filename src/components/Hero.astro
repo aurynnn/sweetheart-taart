@@ -23,9 +23,12 @@ const kerst = orderHref === '/kerst';
 <section id={id} class="hero relative min-h-svh flex items-center justify-center overflow-hidden">
   <!-- Background video (trim/loop/pause logic: src/scripts/heroVideo.ts) -->
   <div class="absolute inset-0 z-0">
+    <!-- The poster as a real image: shown until the video actually plays (and instead of it when iOS
+         Low Power Mode blocks autoplay — Safari would otherwise show a grey box with its own player controls) -->
+    <img src="/videos/hero-pie-poster.jpg" alt="" aria-hidden="true" fetchpriority="high" class="hero-poster absolute inset-0 w-full h-full object-cover" />
     <video
       id="heroVideo"
-      class="w-full h-full object-cover"
+      class="relative w-full h-full object-cover"
       autoplay
       muted
       loop
@@ -105,7 +108,10 @@ const kerst = orderHref === '/kerst';
   #heroVideo::-webkit-media-controls { display: none !important; }
   #heroVideo::-webkit-media-controls-panel { display: none !important; }
   #heroVideo::-webkit-media-controls-overlay-play-button { display: none !important; }
-  #heroVideo { pointer-events: none; }
+  #heroVideo { pointer-events: none; transition: opacity 400ms ease; }
+  /* Invisible until it really plays (heroVideo.ts adds .is-playing): then Safari's controls or play
+     button can never show, whatever the iOS version. Without JS the video just shows. */
+  :global(html.js) #heroVideo:not(.is-playing) { opacity: 0; }
   /* z-index: stays above the settling snow (KerstSnow, z-index 5) */
   .scroll-hint { bottom: calc(2rem + env(safe-area-inset-bottom, 0px)); z-index: 6; }
   /* Short screens (landscape phones): the hint would collide with the CTA */

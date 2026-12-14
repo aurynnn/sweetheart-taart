@@ -10,6 +10,10 @@
     text-size-adjust: 100%;
   }
 
+  /* Safety net: fixed elements (floating button, menus) aren't clipped by body, so clip on the
+     root as well — no sideways scrolling and no white strip on phones */
+  html { overflow-x: clip; }
+
   body {
     font-family: var(--font-body);
     color: var(--color-text);

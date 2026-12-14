@@ -200,7 +200,9 @@
   animation: kerst-hat 3.2s ease-in-out infinite;
 }
 .kerst-hat svg { display: block; width: 100%; height: auto; }
-.floating-cta .kerst-hat { top: -24px; right: -14px; width: 42px; }
+/* stays inside the button's corner: the floating CTA is fixed to the screen edge, a hat sticking out
+   past it made the whole page scroll sideways on phones */
+.floating-cta .kerst-hat { top: -24px; right: 4px; width: 42px; }
 .btn-kerst:hover .kerst-hat { animation-duration: 0.9s; }
 @keyframes kerst-hat { 0%, 100% { transform: rotate(16deg); } 50% { transform: rotate(8deg) translateY(-2px); } }
 

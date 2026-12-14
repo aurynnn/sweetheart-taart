@@ -13,12 +13,18 @@ export function initHeroVideo(video: HTMLVideoElement) {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const toStart = () => { video.currentTime = startTime; };
+
+  // Hero.astro keeps the video invisible (poster image underneath) until frames really play
+  const shown = () => video.classList.add('is-playing');
+  video.addEventListener('playing', shown);
+  if (!video.paused && video.readyState >= 3) shown();
   if (video.readyState >= 1) toStart();
   else video.addEventListener('loadedmetadata', toStart, { once: true });
 
   if (reduceMotion) {
     video.removeAttribute('autoplay');
     video.pause();
+    video.removeEventListener('playing', shown); // the poster image stays
     return;
   }
 
