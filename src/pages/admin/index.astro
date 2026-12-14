@@ -9,6 +9,7 @@ import { formatEuro, parseEuro, productName, PRODUCTS, KERST_PRODUCTS, itemSumma
 import { STATUS_CONFIG } from '../../lib/orders';
 import { reviewStats } from '../../lib/reviews';
 import { listReminders, occasionLabel, type Reminder } from '../../lib/reminders';
+import { visitorStats, type VisitorStats } from '../../lib/analytics';
 
 interface Row {
   id: string; date: string; time: string | null; status: string; total: number;
@@ -135,6 +136,19 @@ try { reminderList = await listReminders(); } catch (e) { console.warn('[admin] 
 const activeReminders = reminderList.filter((r) => r.status === 'active').sort((a, b) => a.remind_at.localeCompare(b.remind_at));
 const in30 = addDays(todayIso(), 30);
 const pendingReminders = reminderList.filter((r) => r.status === 'pending').length;
+
+let visits: VisitorStats | null = null;
+try { visits = await visitorStats(30); } catch (e) { console.warn('[admin] visitor stats unavailable:', e); }
+const maxVisitors = Math.max(...(visits?.days.map((d) => d.visitors) ?? []), 1);
+const maxPage = Math.max(...(visits?.pages.map((p) => p.views) ?? []), 1);
+const maxSource = Math.max(...(visits?.sources.map((p) => p.visitors) ?? []), 1);
+const weekDelta = visits && visits.week.prevVisitors > 0
+  ? Math.round(((visits.week.visitors - visits.week.prevVisitors) / visits.week.prevVisitors) * 100) : null;
+const PAGE_NAMES: Record<string, string> = {
+  '/': 'Home', '/kerst': 'Kerst bestellen', '/aanvraag': 'Aanvraagformulier', '/feestcollectie': 'Feestcollectie',
+  '/mini-collectie': 'Mini-collectie', '/tips': 'Tips', '/volgende-taart': 'Volgende taart', '/privacy': 'Privacy',
+};
+const pageName = (path: string) => PAGE_NAMES[path] ?? path;
 
 const stars = (n: number) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
 
@@ -388,6 +402,67 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
       </ul>
     </section>
   </div>
+
+  <!-- Website visitors: own cookieless counter (src/lib/analytics.ts) -->
+  <section class="panel reveal visits-panel" aria-labelledby="visits-title">
+    <header class="panel-head">
+      <h2 id="visits-title">Websitebezoekers <small>laatste 30 dagen · zonder cookies</small></h2>
+    </header>
+    {!visits ? (
+      <p class="empty-small">De bezoekersstatistieken konden niet geladen worden.</p>
+    ) : (
+      <div class="visits">
+        <div class="visits-main">
+          <div class="cust-stats visits-stats">
+            <div><b data-count={visits.today.visitors}>{visits.today.visitors}</b><span>vandaag · {visits.today.views} pagina's</span></div>
+            <div>
+              <b data-count={visits.week.visitors}>{visits.week.visitors}</b>
+              <span>7 dagen{weekDelta !== null && <em class:list={['delta', weekDelta >= 0 ? 'up' : 'down']}> {weekDelta >= 0 ? '▲' : '▼'} {Math.abs(weekDelta)}%</em>}</span>
+            </div>
+            <div><b data-count={visits.month.visitors}>{visits.month.visitors}</b><span>30 dagen · {visits.month.views} pagina's</span></div>
+            <div><b>{Math.round(visits.month.mobileShare * 100)}%</b><span>op gsm of tablet</span></div>
+          </div>
+          <div class="vbars" role="img" aria-label={`Bezoekers per dag, laatste 30 dagen: ${visits.days.map((d) => `${fmtDay(d.day)} ${d.visitors}`).join(', ')}`}>
+            {visits.days.map((d, i) => (
+              <div class="vbar-col" data-tip={`${fmtDay(d.day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.visitors} bezoeker${d.visitors === 1 ? '' : 's'} · ${d.views} pagina's`}>
+                <span class="vbar" class:list={[{ current: i === visits!.days.length - 1 }]} style={`--h: ${(d.visitors / maxVisitors) * 100}%; --i: ${i}`}></span>
+              </div>
+            ))}
+          </div>
+          <div class="vbar-axis"><span>{fmtDay(visits.days[0].day, { day: 'numeric', month: 'short' })}</span><span>vandaag</span></div>
+        </div>
+        <div>
+          <h3 class="visits-sub">Meest bekeken</h3>
+          {visits.pages.length === 0 ? <p class="empty-small">Nog geen bezoeken geteld.</p> : (
+            <ul class="mix">
+              {visits.pages.map((p, i) => (
+                <li data-tip={`${p.path}: ${p.views}× bekeken`}>
+                  <span class="mix-name">{pageName(p.path)}</span>
+                  <span class="mix-track"><span class="mix-bar" style={`--w: ${(p.views / maxPage) * 100}%; --i: ${i}`}></span></span>
+                  <span class="mix-count">{p.views}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div>
+          <h3 class="visits-sub">Waar komen ze vandaan?</h3>
+          {visits.sources.length === 0 ? <p class="empty-small">Nog geen bezoeken geteld.</p> : (
+            <ul class="mix">
+              {visits.sources.map((s, i) => (
+                <li data-tip={`${s.source}: ${s.visitors} bezoeker${s.visitors === 1 ? '' : 's'}`}>
+                  <span class="mix-name">{s.source === 'Direct' ? 'Rechtstreeks' : s.source}</span>
+                  <span class="mix-track"><span class="mix-bar" style={`--w: ${(s.visitors / maxSource) * 100}%; --i: ${i}`}></span></span>
+                  <span class="mix-count">{s.visitors}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    )}
+    <p class="visits-note">Eén bezoeker = één persoon per dag, zonder cookies of persoonsgegevens. Komt iemand morgen terug, dan telt die opnieuw. Jouw eigen bezoeken als ingelogde admin tellen niet mee.</p>
+  </section>
 
   <section class="panel reveal status-panel" aria-labelledby="status-title">
     <header class="panel-head"><h2 id="status-title">Aanvragen & klanten</h2></header>
@@ -725,6 +800,26 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
   .status-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; list-style: none; padding: 0; margin: 0.9rem 0 1.25rem; font-size: 0.8rem; color: #475569; }
   .status-legend i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.35rem; }
   .status-legend b { color: #0f172a; margin-left: 0.15rem; }
+  .visits-panel { margin-top: 1.5rem; }
+  .visits { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 1.75rem; }
+  .visits-main { min-width: 0; }
+  .visits-stats { grid-template-columns: repeat(4, 1fr); margin-bottom: 1.25rem; }
+  .visits-stats .delta { font-style: normal; font-weight: 700; }
+  .visits-stats .delta.up { color: #15803d; }
+  .visits-stats .delta.down { color: #b45309; }
+  .visits-sub { margin: 0 0 0.9rem; font-size: 0.8rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
+  .visits .mix li { grid-template-columns: 8rem 1fr 2.5rem; }
+  .visits .mix-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vbars { display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; height: 8rem; align-items: end; border-bottom: 1px solid #e2e8f0; }
+  .vbar-col { height: 100%; display: flex; align-items: flex-end; outline: none; border-radius: 3px; cursor: default; }
+  .vbar-col:focus-visible { box-shadow: 0 0 0 2px #e8788a; }
+  .vbar { display: block; width: 100%; height: var(--h); min-height: 2px; border-radius: 3px 3px 0 0; background: #f2a0aa; transform-origin: bottom; animation: grow 900ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i) * 20ms + 300ms); transition: background 200ms; }
+  .vbar.current { background: #d45a6a; }
+  .vbar-col.is-hover .vbar { background: #e8788a; }
+  .vbar-axis { display: flex; justify-content: space-between; margin-top: 0.35rem; font-size: 0.72rem; font-weight: 600; color: #94a3b8; }
+  .visits-note { margin: 1.1rem 0 0; font-size: 0.75rem; color: #94a3b8; }
+  @media (max-width: 1100px) { .visits { grid-template-columns: 1fr 1fr; } .visits-main { grid-column: 1 / -1; } }
+  @media (max-width: 640px) { .visits { grid-template-columns: 1fr; } .visits-stats { grid-template-columns: repeat(2, 1fr); } .vbars { gap: 1px; } }
   .cust-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
   .cust-stats div { padding: 0.9rem; border-radius: 0.9rem; background: #f8fafc; text-align: center; }
   .cust-stats b { display: block; font-size: 1.6rem; color: #0f172a; font-variant-numeric: tabular-nums; }
