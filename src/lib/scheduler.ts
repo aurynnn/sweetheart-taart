@@ -5,6 +5,7 @@
 //   - review requests: orders picked up yesterday (up to a week ago) get "hoe was het?" — once
 //   - reminders: "over een maand is het …" mails whose remind date has come
 // Once a day, at 03:00: retention clean-up (old example photos, long-inactive customers)
+// and the visitor statistics rollup (daily hashes → totals, see lib/analytics.ts)
 //
 // REVIEW_SCHEDULER=false switches the jobs off.
 
@@ -13,6 +14,7 @@ import { env } from './env';
 import { dueReviewOrderIds } from './reviews';
 import { sendReviewRequest, sendDueReminders } from './email';
 import { purgeOldPhotos, purgeInactiveCustomers } from './retention';
+import { rollupAnalytics } from './analytics';
 
 const CLEANUP_HOUR = 3;
 
@@ -24,6 +26,12 @@ async function dailyCleanup() {
     if (photos || customers) console.info(`[scheduler] retention: ${photos} photo(s) deleted, ${customers} customer(s) anonymised`);
   } catch (err) {
     console.error('[scheduler] retention cleanup failed:', err);
+  }
+  try {
+    const rolled = await rollupAnalytics();
+    if (rolled) console.info(`[scheduler] analytics: ${rolled} visitor hash(es) turned into daily totals`);
+  } catch (err) {
+    console.error('[scheduler] analytics rollup failed:', err);
   }
 }
 

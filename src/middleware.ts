@@ -1,6 +1,8 @@
 import { defineMiddleware } from 'astro:middleware';
 import { SESSION_COOKIE, readSession, requiresAdmin, clientIp, normalizePath } from './lib/auth';
 import { limiterFor, withinLimit } from './lib/rateLimit';
+import { isCountable, recordPageView } from './lib/analytics';
+import { inBackground } from './lib/background';
 
 // Sent with every response: no framing by other sites, no MIME sniffing, HTTPS only
 const SECURITY_HEADERS: Record<string, string> = {
@@ -53,6 +55,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
     if (url.protocol === 'https:') response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   } catch { /* some responses (e.g. fetched assets) have immutable headers */ }
+  // Cookieless visitor statistics (src/lib/analytics.ts). Not in dev: that would write to the live database.
+  if (!import.meta.env.DEV && isCountable(request, path, response, !!session)) {
+    inBackground(locals, recordPageView(request, url, path, clientIp(request, context.clientAddress)), 'analytics');
+  }
   // Admin pages must never be cached or indexed
   if (path.startsWith('/admin')) {
     response.headers.set('Cache-Control', 'no-store');

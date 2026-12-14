@@ -2,7 +2,7 @@
 //   new aanvraag      → confirmation to the customer + alert to the owner address(es)
 //   status approved   → "bevestigd" to the customer
 //   status cancelled  → "niet mogelijk" to the customer
-//   after pickup      → review request (see sendReviewRequest / scheduler)
+//   day after pickup  → review request (scheduler only, see sendReviewRequest)
 // Each kind can be switched off in Admin → Instellingen (lib/emailSettings.ts).
 
 import { SITE } from '../../config/site';
@@ -44,11 +44,12 @@ export async function notifyNewAanvraag(orderId: string): Promise<void> {
   await Promise.all(jobs);
 }
 
-export interface MailOutcome { emailed: boolean; to?: string; reason?: string }
+export interface MailOutcome { emailed: boolean; to?: string; reason?: string; note?: string }
 
 /** Call after an admin changes the status. Tells the admin what happened with the mail. */
 export async function notifyStatusChange(orderId: string, status: string): Promise<MailOutcome> {
-  if (status === 'completed') return sendReviewRequest(orderId);
+  // The review mail never goes out on "afgerond": the hourly scheduler sends it the day after pickup.
+  if (status === 'completed') return { emailed: false, note: 'review-mail volgt automatisch de dag na het afhalen' };
   if (status !== 'approved' && status !== 'cancelled') return { emailed: false };
   const [order, settings] = await Promise.all([getOrder(orderId).catch(() => null), getEmailSettings()]);
   if (!order) return { emailed: false, reason: 'aanvraag niet gevonden' };
