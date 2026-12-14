@@ -1,10 +1,23 @@
 ---
 // Gentle falling snow for a hero while the Kerstcollectie is on (rendered only then, so it disappears
 // with the rest of the Christmas styling once the normal form is switched back on).
-// Pure CSS: ~30 small flakes (half on phones), no script. Hidden for visitors who prefer reduced motion.
+// Pure CSS: ~30 small flakes (half on phones), optionally a growing snow layer, no script. Hidden for visitors who prefer reduced motion.
 // Place inside a `position: relative; overflow: hidden` section, above the background, below the content.
-interface Props { count?: number }
-const { count = 30 } = Astro.props;
+// `pile`: snow that slowly settles on the bottom edge — first a thin layer, then little mounds,
+// and for visitors who stay a few minutes a couple of bigger drifts. It stays low (max ~3rem).
+interface Props { count?: number; pile?: boolean }
+const { count = 30, pile = false } = Astro.props;
+
+// Builds an SVG path of soft mounds on a baseline (viewBox width 1200, baseline at y = H)
+type Mound = [center: number, halfWidth: number, height: number];
+const moundPath = (H: number, mounds: Mound[]) =>
+  `M0,${H} ` + mounds.map(([x, w, h]) =>
+    `L${x - w},${H} C${x - w * 0.55},${H} ${x - w * 0.5},${H - h} ${x},${H - h} C${x + w * 0.5},${H - h} ${x + w * 0.55},${H} ${x + w},${H}`
+  ).join(' ') + ` L1200,${H} Z`;
+// Thin base layer with a gentle wave
+const baseLayer = 'M0,20 L0,7 C80,4 160,9 260,6 S440,3 560,7 S760,10 880,5 S1080,4 1200,7 L1200,20 Z';
+const hills = moundPath(40, [[70, 90, 22], [250, 120, 34], [430, 80, 18], [610, 140, 30], [800, 95, 24], [980, 130, 36], [1150, 80, 20]]);
+const drifts = moundPath(60, [[180, 170, 50], [1010, 190, 56]]);
 
 // Fixed seed: every visit shows the same, evenly spread pattern (and server output stays stable)
 let seed = 24;
@@ -27,6 +40,13 @@ const flakes = Array.from({ length: count }, () => ({
       style={`left:${f.left}%;--size:${f.size}px;--fall:${f.fall}s;--delay:${f.delay}s;--sway:${f.sway}s;--drift:${f.drift}px;--o:${f.opacity}`}
     ><span></span></span>
   ))}
+  {pile && (
+    <div class="snow-pile">
+      <svg class="pile pile-drifts" viewBox="0 0 1200 60" preserveAspectRatio="none"><path d={drifts} /></svg>
+      <svg class="pile pile-hills" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d={hills} /></svg>
+      <svg class="pile pile-base" viewBox="0 0 1200 20" preserveAspectRatio="none"><path d={baseLayer} /></svg>
+    </div>
+  )}
 </div>
 
 <style>
@@ -62,9 +82,42 @@ const flakes = Array.from({ length: count }, () => ({
     from { transform: translateX(calc(var(--drift) * -1)); }
     to { transform: translateX(var(--drift)); }
   }
+  /* ── Snow settling on the bottom edge ───────────────────────────────── */
+  .snow-pile {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3.25rem;
+    /* soft shadow on the top edge, so white snow reads on the light bottom of the hero */
+    filter: drop-shadow(0 -1px 2px rgba(140, 100, 110, 0.22));
+  }
+  .pile {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    transform-origin: 50% 100%;
+    transform: scaleY(0);
+    animation: pile-grow var(--grow) cubic-bezier(0.25, 0.6, 0.4, 1) var(--start) forwards;
+  }
+  .pile path { fill: #fff; }
+  .pile-drifts path { fill: #f6f8fc; }
+  /* time = how long the visitor has been on the page */
+  .pile-base   { height: 0.85rem; --start: 2s;   --grow: 45s; }
+  .pile-hills  { height: 2.1rem;  --start: 25s;  --grow: 150s; }
+  .pile-drifts { height: 3.25rem; --start: 120s; --grow: 300s; }
+  @keyframes pile-grow {
+    to { transform: scaleY(1); }
+  }
+
   /* Phones: half the flakes */
   @media (max-width: 640px) {
-    .flake:nth-child(even) { display: none; }
+    .flake:nth-of-type(even) { display: none; }
+    .snow-pile { height: 2.25rem; }
+    .pile-base { height: 0.6rem; }
+    .pile-hills { height: 1.4rem; }
+    .pile-drifts { height: 2.25rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .kerst-snow { display: none; }

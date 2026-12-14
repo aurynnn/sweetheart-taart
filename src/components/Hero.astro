@@ -47,7 +47,7 @@ const kerst = orderHref === '/kerst';
   </div>
 
   <!-- Gentle snow while the Kerstcollectie is on (Admin → Instellingen → Bestelformulier) -->
-  {kerst && <KerstSnow count={46} />}
+  {kerst && <KerstSnow count={46} pile />}
 
   <!-- Content: CSS load animation, visible without waiting for any script -->
   <div class="container relative z-10 text-center py-28 sm:py-32 px-4">
@@ -106,7 +106,8 @@ const kerst = orderHref === '/kerst';
   #heroVideo::-webkit-media-controls-panel { display: none !important; }
   #heroVideo::-webkit-media-controls-overlay-play-button { display: none !important; }
   #heroVideo { pointer-events: none; }
-  .scroll-hint { bottom: calc(2rem + env(safe-area-inset-bottom, 0px)); }
+  /* z-index: stays above the settling snow (KerstSnow, z-index 5) */
+  .scroll-hint { bottom: calc(2rem + env(safe-area-inset-bottom, 0px)); z-index: 6; }
   /* Short screens (landscape phones): the hint would collide with the CTA */
   @media (max-height: 560px) { .scroll-hint { display: none; } }
   @media (prefers-reduced-motion: reduce) { .scroll-hint svg { animation: none; } }
