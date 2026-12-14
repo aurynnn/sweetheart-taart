@@ -149,6 +149,8 @@ const PAGE_NAMES: Record<string, string> = {
   '/mini-collectie': 'Mini-collectie', '/tips': 'Tips', '/volgende-taart': 'Volgende taart', '/privacy': 'Privacy',
 };
 const pageName = (path: string) => PAGE_NAMES[path] ?? path;
+// E-mail = a link in one of our mails: someone who already ordered or set a reminder
+const sourceName = (source: string) => source === 'Direct' ? 'Rechtstreeks' : source === 'E-mail' ? 'E-mail (klanten)' : source;
 
 const stars = (n: number) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
 
@@ -407,7 +409,11 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
   <section class="panel reveal visits-panel" aria-labelledby="visits-title">
     <header class="panel-head">
       <h2 id="visits-title">Websitebezoekers <small>laatste 30 dagen · zonder cookies</small></h2>
+      <span class="live-pill" id="livePill" data-tip="Bezoekers die de site de laatste 1,5 minuut open hadden">
+        <i class="live-dot" aria-hidden="true"></i><b id="liveCount">–</b>&nbsp;nu op de site
+      </span>
     </header>
+    <p class="live-pages" id="livePages" aria-live="polite" hidden></p>
     {!visits ? (
       <p class="empty-small">De bezoekersstatistieken konden niet geladen worden.</p>
     ) : (
@@ -451,7 +457,7 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
             <ul class="mix">
               {visits.sources.map((s, i) => (
                 <li data-tip={`${s.source}: ${s.visitors} bezoeker${s.visitors === 1 ? '' : 's'}`}>
-                  <span class="mix-name">{s.source === 'Direct' ? 'Rechtstreeks' : s.source}</span>
+                  <span class="mix-name">{sourceName(s.source)}</span>
                   <span class="mix-track"><span class="mix-bar" style={`--w: ${(s.visitors / maxSource) * 100}%; --i: ${i}`}></span></span>
                   <span class="mix-count">{s.visitors}</span>
                 </li>
@@ -461,7 +467,7 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
         </div>
       </div>
     )}
-    <p class="visits-note">Eén bezoeker = één persoon per dag, zonder cookies of persoonsgegevens. Komt iemand morgen terug, dan telt die opnieuw. Jouw eigen bezoeken als ingelogde admin tellen niet mee.</p>
+    <p class="visits-note">Eén bezoeker = één persoon per dag, zonder cookies of persoonsgegevens. Komt iemand morgen terug, dan telt die opnieuw. Bezoekers via een link in onze e-mails staan bij "E-mail (klanten)": dat zijn mensen die al bestelden. Jouw eigen bezoeken als ingelogde admin tellen niet mee.</p>
   </section>
 
   <section class="panel reveal status-panel" aria-labelledby="status-title">
@@ -548,6 +554,7 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
 </AdminLayout>
 
 <OrderModal />
+<script type="application/json" id="page-names" set:html={JSON.stringify(PAGE_NAMES)} />
 
 <script>
   import { initOrderModal, openOrderModal } from '../../scripts/admin/orderModal';
@@ -606,6 +613,27 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
     el.addEventListener('focus', show);
     el.addEventListener('blur', hide);
   });
+
+  // ── Live visitors (cookieless, see src/lib/analytics.ts) ─────────────
+  const PAGE_LABELS = JSON.parse(document.getElementById('page-names')?.textContent || '{}') as Record<string, string>;
+  async function refreshLive() {
+    if (document.hidden) return;
+    try {
+      const res = await fetch('/admin/api/live-visitors', { cache: 'no-store' });
+      if (!res.ok) return;
+      const live: { count: number; mobile: number; pages: Array<{ path: string; visitors: number }> } = await res.json();
+      document.getElementById('liveCount')!.textContent = String(live.count);
+      document.getElementById('livePill')!.classList.toggle('is-live', live.count > 0);
+      const pages = document.getElementById('livePages')!;
+      pages.hidden = live.count === 0;
+      pages.textContent = live.count
+        ? `Nu bekeken: ${live.pages.map((p) => `${PAGE_LABELS[p.path] ?? p.path}${p.visitors > 1 ? ` (${p.visitors})` : ''}`).join(' · ')}${live.mobile ? ` — ${live.mobile} op gsm/tablet` : ''}`
+        : '';
+    } catch { /* offline — next round */ }
+  }
+  refreshLive();
+  setInterval(refreshLive, 15_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLive(); });
 
   // ── Live: check for new aanvragen every minute ──────────────────────
   const knownIds = new Set<string>();
@@ -801,6 +829,15 @@ const greeting = hour < 12 ? 'Goeiemorgen' : hour < 18 ? 'Goeiemiddag' : 'Goeien
   .status-legend i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.35rem; }
   .status-legend b { color: #0f172a; margin-left: 0.15rem; }
   .visits-panel { margin-top: 1.5rem; }
+  .live-pill { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.75rem; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: 0.8rem; font-weight: 600; white-space: nowrap; outline: none; }
+  .live-pill b { color: #0f172a; font-variant-numeric: tabular-nums; }
+  .live-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #cbd5e1; }
+  .live-pill.is-live { background: #f0fdf4; color: #15803d; }
+  .live-pill.is-live b { color: #166534; }
+  .live-pill.is-live .live-dot { background: #22c55e; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); animation: live-pulse 1.8s ease-out infinite; }
+  @keyframes live-pulse { to { box-shadow: 0 0 0 0.55rem rgba(34, 197, 94, 0); } }
+  @media (prefers-reduced-motion: reduce) { .live-pill.is-live .live-dot { animation: none; } }
+  .live-pages { margin: -0.4rem 0 1rem; font-size: 0.8rem; color: #15803d; font-weight: 600; }
   .visits { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 1.75rem; }
   .visits-main { min-width: 0; }
   .visits-stats { grid-template-columns: repeat(4, 1fr); margin-bottom: 1.25rem; }

@@ -23,6 +23,6 @@ export function limiterFor(rawPath: string, method: string): LimiterName | null 
   if (method !== 'POST') return null;
   const pathname = normalizePath(rawPath);
   if (pathname === '/admin/login') return 'LOGIN_LIMITER';
-  if (['/api/orders', '/api/reminders', '/api/feedback', '/api/uploads'].includes(pathname)) return 'FORM_LIMITER';
+  if (['/api/orders', '/api/reminders', '/api/feedback', '/api/uploads', '/api/hb'].includes(pathname)) return 'FORM_LIMITER';
   return null;
 }

@@ -11,7 +11,11 @@
 //   the totals remain. Consequence: someone who comes back tomorrow counts as a visitor again.
 //
 // Tables (also in migrations/0009_analytics.sql; created here on first use):
-//   analytics_visitors  today's hashes (+ mobile, first source) — deleted after the rollup
+//   analytics_visitors  today's hashes (+ mobile, first source, last seen + current page for
+//                       "nu live") — deleted after the rollup
+//
+// Live visitors: every page view sets last_seen; an open page sends a tiny heartbeat
+// (scripts/heartbeat.ts → /api/hb, nothing stored in the browser) so readers stay "live".
 //   analytics_days      per day: unique visitors, of which on a phone
 //   analytics_sources   per day: where visitors came from (Google, Instagram, direct…)
 //   analytics_pages     per day: page views per page
@@ -19,6 +23,7 @@
 import { createHash } from 'node:crypto';
 import { d1Query } from './d1';
 import { env } from './env';
+import { tableColumns } from './schema';
 import { addDays, todayIso } from './dates';
 
 /** Totals are anonymous; still, nothing is kept longer than needed */
@@ -31,9 +36,18 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS analytics_pages (day TEXT NOT NULL, path TEXT NOT NULL, views INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, path))`,
 ];
 
+// Added later (live visitors): columns are added to an existing table when missing
+const LIVE_COLUMNS: Record<string, string> = { last_seen: 'INTEGER NOT NULL DEFAULT 0', page: 'TEXT' };
+
 let ensured: Promise<void> | null = null;
 export function ensureAnalyticsTables(): Promise<void> {
-  ensured ??= (async () => { for (const sql of DDL) await d1Query(sql); })().catch((e) => { ensured = null; throw e; });
+  ensured ??= (async () => {
+    for (const sql of DDL) await d1Query(sql);
+    const cols = await tableColumns('analytics_visitors');
+    for (const [name, type] of Object.entries(LIVE_COLUMNS)) {
+      if (!cols.has(name)) await d1Query(`ALTER TABLE analytics_visitors ADD COLUMN ${name} ${type}`).catch(() => { /* added concurrently */ });
+    }
+  })().catch((e) => { ensured = null; throw e; });
   return ensured;
 }
 
@@ -63,7 +77,7 @@ const SOURCES: Array<[RegExp, string]> = [
   [/(^|\.)(chatgpt\.com|openai\.com)$/, 'ChatGPT'],
   [/(^|\.)(t\.co|x\.com|twitter\.com)$/, 'X'],
   [/(^|\.)linkedin\.com$/, 'LinkedIn'],
-  [/(^|\.)(mail\.google\.com|outlook\.|mailersend|mlsend)/, 'E-mail'],
+  [/(^|\.)(mail\.google\.com|outlook\.|mailersend|mlsend)|^email$/, 'E-mail'],
 ];
 
 /** Where did the visitor come from: ?utm_source, else the referring site, else "Direct" */
@@ -85,19 +99,25 @@ function secret(): string {
   return env('APP_SECRET') || createHash('sha256').update(`stats:${env('CLOUDFLARE_API_TOKEN') ?? 'dev'}`).digest('hex');
 }
 
+const visitorHash = (day: string, ip: string, ua: string) =>
+  createHash('sha256').update(`${secret()}|${day}|${ip}|${ua}`).digest('base64url').slice(0, 22);
+const nowSec = () => Math.floor(Date.now() / 1000);
+const cleanPath = (path: string) => (path === '' ? '/' : path).slice(0, 120);
+
 /** Records one page view. Never throws into the request (run via inBackground). */
 export async function recordPageView(request: Request, url: URL, path: string, ip: string): Promise<void> {
   const day = todayIso();
   const ua = request.headers.get('user-agent') || '';
-  const hash = createHash('sha256').update(`${secret()}|${day}|${ip}|${ua}`).digest('base64url').slice(0, 22);
+  const hash = visitorHash(day, ip, ua);
   const mobile = /Mobi|Android|iPhone|iPad/i.test(ua) ? 1 : 0;
-  const page = (path === '' ? '/' : path).slice(0, 120);
+  const page = cleanPath(path);
   await ensureAnalyticsTables();
   await Promise.all([
-    // First view of the day for this visitor stores the source; later views are ignored here
+    // First view of the day stores the source (kept); every view refreshes "last seen" and the page
     d1Query(
-      `INSERT INTO analytics_visitors (day, hash, mobile, source) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-      [day, hash, mobile, sourceOf(url, request.headers.get('referer'))],
+      `INSERT INTO analytics_visitors (day, hash, mobile, source, last_seen, page) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (day, hash) DO UPDATE SET last_seen = excluded.last_seen, page = excluded.page`,
+      [day, hash, mobile, sourceOf(url, request.headers.get('referer')), nowSec(), page],
     ),
     d1Query(
       `INSERT INTO analytics_pages (day, path, views) VALUES (?, ?, 1)
@@ -105,6 +125,38 @@ export async function recordPageView(request: Request, url: URL, path: string, i
       [day, page],
     ),
   ]);
+}
+
+/** Heartbeat from an open page: only refreshes a visitor that a page view already created. */
+export async function touchVisitor(request: Request, path: string, ip: string): Promise<void> {
+  const day = todayIso();
+  await ensureAnalyticsTables();
+  await d1Query(
+    'UPDATE analytics_visitors SET last_seen = ?, page = ? WHERE day = ? AND hash = ?',
+    [nowSec(), cleanPath(path), day, visitorHash(day, ip, request.headers.get('user-agent') || '')],
+  );
+}
+
+/** Seen within this many seconds = "nu live" (heartbeat every 30 s) */
+export const LIVE_WINDOW_S = 90;
+
+export interface LiveVisitors { count: number; mobile: number; pages: Array<{ path: string; visitors: number }>; sources: Array<{ source: string; visitors: number }> }
+
+export async function liveVisitors(): Promise<LiveVisitors> {
+  await ensureAnalyticsTables();
+  const res = await d1Query('SELECT page, source, mobile FROM analytics_visitors WHERE last_seen >= ?', [nowSec() - LIVE_WINDOW_S]);
+  const rows = (res.results || []) as Array<{ page: string | null; source: string; mobile: number }>;
+  const tally = (key: (r: (typeof rows)[number]) => string) => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(key(r), (m.get(key(r)) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  };
+  return {
+    count: rows.length,
+    mobile: rows.filter((r) => Number(r.mobile)).length,
+    pages: tally((r) => r.page || '/').map(([path, visitors]) => ({ path, visitors })),
+    sources: tally((r) => r.source).map(([source, visitors]) => ({ source, visitors })),
+  };
 }
 
 /** Nightly (scheduler): turn earlier days' hashes into totals, delete the hashes, drop very old totals. */

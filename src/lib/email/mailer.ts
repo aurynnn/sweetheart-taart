@@ -10,6 +10,7 @@
 
 import { env } from '../env';
 import { SITE } from '../../config/site';
+import { siteUrl } from './layout';
 
 export interface Address { email: string; name?: string }
 
@@ -35,6 +36,21 @@ const mask = (email: string) => email.replace(/^(.{2})[^@]*(@.*)$/, '$1•••
 
 export interface SendResult { ok: boolean; error?: string }
 
+/**
+ * Marks every link to our own site with utm_source=email, so the visitor statistics
+ * (lib/analytics.ts) show these visits as "E-mail": people who already ordered or signed up.
+ * Only links (href) are changed; images and links to other sites stay as they are.
+ */
+export function tagSiteLinks(html: string, base = siteUrl()): string {
+  const esc = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return html.replace(new RegExp(`href="(${esc}(?:/[^"]*)?)"`, 'g'), (_m, url: string) => {
+    if (/[?&](amp;)?utm_source=/.test(url) || url.includes('/admin')) return `href="${url}"`;
+    const [main, hash] = url.split('#');
+    const tagged = `${main}${main.includes('?') ? '&amp;' : '?'}utm_source=email`;
+    return `href="${tagged}${hash !== undefined ? `#${hash}` : ''}"`;
+  });
+}
+
 export async function sendEmail(message: EmailMessage): Promise<SendResult> {
   const apiKey = env('MAILERSEND_API_KEY');
   if (env('MAIL_ENABLED') === 'false' || !apiKey) {
@@ -50,7 +66,7 @@ export async function sendEmail(message: EmailMessage): Promise<SendResult> {
     to: recipients,
     reply_to: message.replyTo,
     subject: message.subject,
-    html: message.html,
+    html: tagSiteLinks(message.html),
     text: message.text,
   };
 
