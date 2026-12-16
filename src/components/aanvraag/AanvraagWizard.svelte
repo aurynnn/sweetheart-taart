@@ -9,7 +9,7 @@
     type AanvraagItem, type ProductId,
     PRODUCTS, EVENTS, CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, TOPPERS, MINI_TYPES, KOEKJES_QTY, MINI_MAX, MAX_ITEMS,
     EMAIL_RE, isValidPhone, itemPrice, itemSummary, validateItem, formatEuro, optionLabel, productName, itemDeposit, cakeFlavor, cakeSize, layerFlavors, flavorCategory, MAX_FORM_PERSONS,
-    KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, MINI_FLAVOR_DEFAULT, miniFlavorParts, KERST_PRODUCTS, kerstProduct, KERST, kerstSlotLabel,
+    KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, MINI_FLAVOR_DEFAULT, miniFlavorParts, KERST_PRODUCTS, kerstProduct, KERST, KERST_INTRO, kerstSlotLabel,
   } from '../../lib/catalog';
   import AanvraagCalendar from './AanvraagCalendar.svelte';
   import Confetti from './Confetti.svelte';
@@ -472,6 +472,17 @@
               {/if}
             </header>
 
+            {#if isKerst}
+              <section class="kerst-intro" aria-label="Over de kransekake">
+                <h3>{KERST_INTRO.title}</h3>
+                <p>{KERST_INTRO.text}</p>
+                <p class="kerst-intro-meta">
+                  {#each KERST_INTRO.badges as badge}<span class="kerst-badge"><i class="fa-solid fa-leaf" aria-hidden="true"></i> {badge}</span>{/each}
+                  <span class="kerst-badge"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> {KERST_INTRO.shelfLife}</span>
+                </p>
+              </section>
+            {/if}
+
             {#if items.length > 0}
               <ul class="cart" aria-label="Gekozen producten">
                 {#each items as item, i (i + item.product + JSON.stringify(item))}
@@ -918,6 +929,11 @@
   /* Product choice */
   .product-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; border-radius: 1.25rem; outline: none; }
   /* Kerst form: two products fill the width; taller photos cropped from the top so the whole cake shows */
+  .kerst-intro { margin: 0 0 1.5rem; padding: 1.1rem 1.25rem; border-radius: 1rem; background: linear-gradient(150deg, #fff5f7, #f3faf5); border: 1px solid #e6efe8; }
+  .kerst-intro h3 { margin: 0 0 0.45rem; font-size: 1.05rem; color: #1d6b43; }
+  .kerst-intro p { margin: 0; line-height: 1.6; }
+  .kerst-intro-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem !important; }
+  .kerst-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.7rem; border-radius: 999px; background: white; border: 1px solid #d8e8dc; font-size: 0.8rem; font-weight: 600; color: #1d6b43; }
   .product-grid.is-kerst { grid-template-columns: repeat(2, 1fr); gap: 1.25rem; }
   .product-grid.is-kerst .product-img { aspect-ratio: 5 / 4; }
   .product-grid.is-kerst .product-img img { object-position: 50% 100%; }

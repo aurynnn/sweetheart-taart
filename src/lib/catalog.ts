@@ -57,6 +57,14 @@ export const KERST_PRODUCTS: KerstProduct[] = [
 
 /** Ordering closes after `orderUntil` (inclusive, Belgian time); pickup on `pickupDate` at
  *  one of `pickupTimes` (no other pickup moments). */
+/** Shown above the kransekage choices in the kerst form (AanvraagWizard.svelte) */
+export const KERST_INTRO = {
+  title: 'Noorse Kransekake (Feestelijke Amandeltoren)',
+  text: 'Een echte Scandinavische traditie voor op jouw feesttafel! Onze ambachtelijke Kransekake bestaat uit gestapelde ringen van rijk amandeldeeg, afgewerkt met sierlijk wit glazuur. Krokant vanbuiten, heerlijk ‘chewy’ vanbinnen en van nature glutenvrij en lactosevrij. Ideaal om samen stukjes van af te breken bij de koffie, als dessert of bij het glas champagne op oudejaarsavond.',
+  badges: ['Glutenvrij', 'Lactosevrij'],
+  shelfLife: 'Ten minste houdbaar tot 5 weken na aankoopdatum.',
+};
+
 export const KERST = {
   orderUntil: '2026-12-20',
   orderUntilLabel: 'zondag 20 december',
