@@ -33,7 +33,12 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
+  // The calendar's CSS comes with its JavaScript (css="injected" above), so the server-rendered
+  // HTML would flash unstyled before hydration: render a placeholder until mounted instead.
+  let mounted = $state(false);
+
   onMount(async () => {
+    mounted = true;
     try {
       const res = await fetch(`/api/availability?startDate=${iso(today)}&endDate=${iso(lastDay)}`);
       if (!res.ok) throw new Error(String(res.status));
@@ -103,6 +108,12 @@
   }
 </script>
 
+{#if !mounted}
+  <!-- inline styles: this is shown before any component CSS exists -->
+  <div aria-busy="true" style="min-height:22rem;display:flex;align-items:center;justify-content:center;gap:0.5rem;border-radius:1rem;background:#fdf6f7;color:#94a3b8;font-size:0.9rem;">
+    <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Kalender laden…
+  </div>
+{:else}
 <div class="cal" aria-busy={loading}>
   <div class="cal-head">
     <button type="button" onclick={() => shift(-1)} disabled={!canPrev} aria-label="Vorige maand"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
@@ -156,6 +167,7 @@
     {/if}
   </p>
 </div>
+{/if}
 
 <style>
   .cal { background: white; border: 1.5px solid #F0E0E2; border-radius: 1.25rem; padding: 1rem; }
