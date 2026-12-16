@@ -9,6 +9,7 @@ import CollectionHero from '../components/collection/CollectionHero.astro';
 import FeatureCard from '../components/collection/FeatureCard.astro';
 import Marquee from '../components/ui/Marquee.astro';
 import { listMedia, randomHeroPhotos } from '../lib/r2';
+import { PRICES, euroShort } from '../lib/catalog';
 
 const R2 = (env('PUBLIC_R2_BASE_URL') || '').replace(/\/$/, '');
 const img = (key: string) => `${R2}/koekjescollectie/images/${key}`;
@@ -52,7 +53,7 @@ const priceFactors = [
       product="koekjes"
       ctaLabel="Bestellen"
       photos={heroPhotos}
-      highlights={[{ icon: 'fa-wand-magic-sparkles', label: 'Elk koekje een kunstwerkje' }, { icon: 'fa-paintbrush', label: 'Versierd naar wens' }, { icon: 'fa-euro-sign', label: 'Vanaf €4,50 per koekje' }]}
+      highlights={[{ icon: 'fa-wand-magic-sparkles', label: 'Elk koekje een kunstwerkje' }, { icon: 'fa-paintbrush', label: 'Versierd naar wens' }, { icon: 'fa-euro-sign', label: `Vanaf ${euroShort(PRICES.koekje)} per koekje` }]}
     />
 
     <!-- Presentations -->
@@ -92,7 +93,7 @@ const priceFactors = [
         <div class="c-price-card animate-on-scroll" data-tilt="3">
           <div class="c-price">
             <span class="c-price-label">Vanaf</span>
-            <span class="c-price-amount">€<span data-counter="4.50" data-counter-from="0" data-counter-decimals="2">4,50</span></span>
+            <span class="c-price-amount">€<span data-counter={PRICES.koekje.toFixed(2)} data-counter-from="0" data-counter-decimals="2">{PRICES.koekje.toFixed(2).replace('.', ',')}</span></span>
             <span class="c-price-unit">per koekje</span>
             <small>(los in een doos, niet apart verpakt)</small>
           </div>

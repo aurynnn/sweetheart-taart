@@ -4,8 +4,9 @@ import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { SITE, fullAddress } from '../config/site';
+import { PRICES, formatEuroNl } from '../lib/catalog';
 
-const updated = '18 november 2026';
+const updated = '16 december 2026';
 ---
 
 <Layout title="Algemene Voorwaarden" description="De algemene voorwaarden voor aanvragen en bestellingen bij Sweetheart in Oostende." bodyClass="collection-page">
@@ -24,21 +25,21 @@ const updated = '18 november 2026';
 
         <p><em>Laatst bijgewerkt: {updated}</em></p>
 
-        <h2 class="text-xl font-semibold text-[var(--color-text)] mt-8">1. Wie zijn wij?</h2>
+        <h2 class="text-xl font-semibold text-[var(--color-text)] mt-8">1. Wie ben ik?</h2>
         <p>
-          Deze voorwaarden gelden voor alle aanvragen en bestellingen bij {SITE.name} ({SITE.tagline}), een eenmanszaak van {SITE.owner},
+          Deze voorwaarden gelden voor alle aanvragen en bestellingen bij {SITE.name} ({SITE.tagline}), een eenmanszaak van {SITE.owner} Pielon,
           {fullAddress}. E-mail: <a href={`mailto:${SITE.email}`}>{SITE.email}</a> · Telefoon: <a href={SITE.phone.href}>{SITE.phone.display}</a>{SITE.companyNumber && <> · Ondernemingsnummer: {SITE.companyNumber}</>}.
-          Door een aanvraag te versturen, verklaart u zich akkoord met deze voorwaarden.
+          Door het betalen van een voorschot verklaart u zich akkoord met deze voorwaarden.
         </p>
 
         <h2 class="text-xl font-semibold text-[var(--color-text)] mt-8">2. Aanvraag en bevestiging</h2>
         <p>
           Alle taarten, koekjes en mini-gebak worden uitsluitend op bestelling en op maat gemaakt. Een aanvraag via de website, e-mail, telefoon of sociale media is vrijblijvend.
-          De overeenkomst komt pas tot stand wanneer Sweetheart de aanvraag schriftelijk (per e-mail) bevestigt. Sweetheart reageert zo snel mogelijk, uiterlijk binnen enkele dagen.
+          De overeenkomst komt pas tot stand wanneer Sweetheart de aanvraag schriftelijk (per e-mail) bevestigt en het voorschot vereffend werd. Sweetheart reageert zo snel mogelijk, uiterlijk binnen enkele dagen.
         </p>
         <p>
           Sweetheart kan een aanvraag weigeren, bijvoorbeeld wanneer de agenda op de gevraagde datum al vol is. In dat geval bent u niets verschuldigd.
-          Vraagt Sweetheart bijkomende informatie en komt daar binnen tien dagen geen antwoord op, dan vervalt de aanvraag.
+          Vraagt Sweetheart bijkomende informatie en komt daar binnen drie dagen geen antwoord op, dan vervalt de aanvraag.
         </p>
         <p>
           Sweetheart is niet verantwoordelijk voor problemen die ontstaan doordat de klant onjuiste of onvolledige gegevens doorgeeft (zoals naam, telefoonnummer, datum of allergieën).
@@ -49,7 +50,7 @@ const updated = '18 november 2026';
           De prijzen op de website en het totaal bij uw aanvraag zijn indicatief. De definitieve prijs staat in de bevestiging. Alle prijzen zijn in euro, inclusief btw indien van toepassing.
         </p>
         <p>
-          Voor taarten op maat vraagt Sweetheart een vast voorschot: € 50 (8 tot 14 personen), € 75 (16 tot 26 personen) of € 100 (vanaf 28 personen). U ontvangt hiervoor een betaallink. Uw bestelling is pas definitief gereserveerd zodra het voorschot betaald is; wordt het niet binnen 3 dagen betaald, dan vervalt de optie.
+          Voor taarten op maat vraagt Sweetheart een vast voorschot: {formatEuroNl(PRICES.deposit1).replace(',00', '')} (8 tot 14 personen), {formatEuroNl(PRICES.deposit2).replace(',00', '')} (16 tot 26 personen) of {formatEuroNl(PRICES.deposit3).replace(',00', '')} (vanaf 28 personen). U ontvangt hiervoor een betaallink. Uw bestelling is pas definitief gereserveerd zodra het voorschot betaald is; wordt het niet binnen 3 dagen betaald, dan vervalt de optie.
           Het resterende bedrag (het saldo) betaalt u bij het afhalen, bij voorkeur contant of met Payconiq. Andere bestellingen betaalt u bij het afhalen, tenzij in de bevestiging iets anders is afgesproken.
           Geboetseerde figuren, 3D-taarten of kunststof caketoppers kosten extra; die meerprijs wordt altijd vooraf afgesproken.
           Bestellingen die geleverd worden, moeten volledig betaald zijn vóór de leveringsdatum.

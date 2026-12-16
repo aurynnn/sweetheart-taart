@@ -3,6 +3,7 @@ import { SESSION_COOKIE, readSession, requiresAdmin, clientIp, normalizePath } f
 import { limiterFor, withinLimit } from './lib/rateLimit';
 import { isCountable, recordPageView } from './lib/analytics';
 import { inBackground } from './lib/background';
+import { loadPrices } from './lib/prices';
 
 // Sent with every response: no framing by other sites, no MIME sniffing, HTTPS only
 const SECURITY_HEADERS: Record<string, string> = {
@@ -47,6 +48,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
       });
     }
   }
+
+  // The owner's prices (Admin → Prijzen) for every page, form and API (cached 30 s)
+  await loadPrices();
 
   const response = await next();
   try {

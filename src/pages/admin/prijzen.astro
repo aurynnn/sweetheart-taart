@@ -1,0 +1,208 @@
+---
+// Admin → Prijzen: the owner changes every price of the site and order form here.
+// Stored in app_settings['prices'] (src/lib/prices.ts); empty field = the default price.
+// Orders that were already placed keep the price they were placed with.
+import AdminLayout from '../../layouts/admin/AdminLayout.astro';
+import { DEFAULT_PRICES, MINI_TYPES, KOEKJES_QTY, type Prices } from '../../lib/catalog';
+import { getPrices } from '../../lib/prices';
+
+const prices = await getPrices();
+const cupcakes = MINI_TYPES.find((t) => t.value === 'cupcakes')!;
+const minis = MINI_TYPES.find((t) => t.value === 'mini-cupcakes')!;
+
+type Field = { key: keyof Prices; label: string; unit: string; example?: string };
+const groups: Array<{ icon: string; title: string; text: string; fields: Field[] }> = [
+  { icon: 'fa-cake-candles', title: 'Feesttaart', text: 'Prijs voor 8 personen, plus een bedrag per extra persoon. Een taart van 2 of 3 lagen krijgt een stapeltoeslag.', fields: [
+    { key: 'cakeBase', label: 'Taart voor 8 personen', unit: 'per taart', example: 'base' },
+    { key: 'cakePerPerson', label: 'Per extra persoon', unit: 'per persoon', example: 'persons' },
+    { key: 'stack2', label: 'Stapeltoeslag 2 lagen', unit: 'per taart' },
+    { key: 'stack3', label: 'Stapeltoeslag 3 lagen', unit: 'per taart' },
+  ] },
+  { icon: 'fa-wand-magic-sparkles', title: 'Meerprijs smaken', text: 'Bovenop de basisprijs, per persoon. Luxe Vanille (basis) is altijd inbegrepen.', fields: [
+    { key: 'cat1', label: 'Categorie 1', unit: 'per persoon' },
+    { key: 'cat2', label: 'Categorie 2', unit: 'per persoon' },
+    { key: 'cat3', label: 'Categorie 3', unit: 'per persoon' },
+  ] },
+  { icon: 'fa-hand-holding-dollar', title: 'Voorschot feesttaart', text: 'De klant krijgt hiervoor een betaallink na je bevestiging.', fields: [
+    { key: 'deposit1', label: '8 tot 14 personen', unit: 'voorschot' },
+    { key: 'deposit2', label: '16 tot 26 personen', unit: 'voorschot' },
+    { key: 'deposit3', label: 'Vanaf 28 personen', unit: 'voorschot' },
+  ] },
+  { icon: 'fa-cookie-bite', title: 'Koekjes', text: `Minimum ${KOEKJES_QTY.min} stuks, per ${KOEKJES_QTY.step} extra.`, fields: [
+    { key: 'koekje', label: 'Per koekje', unit: 'per stuk', example: `qty:${KOEKJES_QTY.min}:${KOEKJES_QTY.step}` },
+  ] },
+  { icon: 'fa-ice-cream', title: 'Mini-gebak', text: 'Prijs per stuk. Hieronder zie je wat de klant betaalt voor het minimum.', fields: [
+    { key: 'cupcake', label: 'Cupcake', unit: 'per stuk', example: `qty:${cupcakes.min}:${cupcakes.step}` },
+    { key: 'miniCupcake', label: 'Mini cupcake', unit: 'per stuk', example: `qty:${minis.min}:${minis.step}` },
+  ] },
+  { icon: 'fa-tree', title: 'Kerstcollectie', text: 'Per taart, in het kerstformulier (/kerst).', fields: [
+    { key: 'kransekageGroot', label: 'Kransekage groot', unit: 'per taart' },
+    { key: 'kransekageMedium', label: 'Kransekage medium', unit: 'per taart' },
+  ] },
+];
+const nl = (n: number) => n.toFixed(2).replace('.', ',');
+---
+
+<AdminLayout title="Prijzen">
+  <p class="intro">
+    Pas hier je prijzen aan. Ze gelden meteen op de hele website en in het aanvraagformulier (binnen een halve minuut).
+    Aanvragen die al binnen zijn, houden hun prijs.
+  </p>
+
+  <form id="pricesForm" class="price-groups" novalidate>
+    {groups.map((g) => (
+      <section class="price-card">
+        <h2><i class={`fa-solid ${g.icon}`} aria-hidden="true"></i> {g.title}</h2>
+        <p class="card-text">{g.text}</p>
+        {g.fields.map((f) => (
+          <label class="price-row">
+            <span class="price-label">{f.label}<small>standaard € {nl(DEFAULT_PRICES[f.key])}</small></span>
+            <span class="price-input">
+              <span class="euro">€</span>
+              <input type="text" inputmode="decimal" name={f.key} value={nl(prices[f.key])} data-default={nl(DEFAULT_PRICES[f.key])} autocomplete="off" />
+              <span class="unit">{f.unit}</span>
+            </span>
+            {f.example && <span class="example" data-example={f.example}></span>}
+          </label>
+        ))}
+      </section>
+    ))}
+
+    <div class="save-bar">
+      <button type="button" class="btn-reset" id="resetPrices">Standaardprijzen terugzetten</button>
+      <span class="status" id="pricesStatus" role="status" aria-live="polite"></span>
+      <button type="submit" class="btn-save" id="savePrices"><i class="fa-solid fa-check" aria-hidden="true"></i> Prijzen opslaan</button>
+    </div>
+  </form>
+</AdminLayout>
+
+<script>
+  const form = document.getElementById('pricesForm') as HTMLFormElement;
+  const status = document.getElementById('pricesStatus')!;
+  const saveBtn = document.getElementById('savePrices') as HTMLButtonElement;
+  const inputs = [...form.querySelectorAll<HTMLInputElement>('input[name]')];
+
+  const parse = (v: string) => {
+    const n = Number(v.trim().replace(/\s|€/g, '').replace(',', '.'));
+    return v.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 5000 ? Math.round(n * 100) / 100 : null;
+  };
+  const euro = (n: number) => '€ ' + n.toFixed(2).replace('.', ',');
+  const value = (name: string) => parse((form.elements.namedItem(name) as HTMLInputElement).value);
+
+  // Live examples next to some fields: "24 stuks = € 36,00 · per 12 extra + € 18,00"
+  function updateExamples() {
+    form.querySelectorAll<HTMLElement>('[data-example]').forEach((el) => {
+      const input = el.closest('.price-row')!.querySelector('input')!;
+      const p = parse(input.value);
+      const kind = el.dataset.example!;
+      if (p === null) { el.textContent = ''; return; }
+      if (kind.startsWith('qty:')) {
+        const [, min, step] = kind.split(':').map(Number);
+        el.textContent = `${min} stuks = ${euro(min * p)} · per ${step} extra + ${euro(step * p)}`;
+      } else if (kind === 'base' || kind === 'persons') {
+        const base = value('cakeBase'), pp = value('cakePerPerson');
+        if (base === null || pp === null) { el.textContent = ''; return; }
+        el.textContent = kind === 'base'
+          ? `Bv. 12 personen = ${euro(base + 4 * pp)}, 20 personen = ${euro(base + 12 * pp)}`
+          : '';
+      }
+    });
+  }
+
+  function validate(): boolean {
+    let ok = true;
+    inputs.forEach((i) => {
+      const bad = parse(i.value) === null;
+      i.classList.toggle('is-invalid', bad);
+      if (bad) ok = false;
+    });
+    return ok;
+  }
+
+  inputs.forEach((i) => i.addEventListener('input', () => {
+    i.classList.toggle('is-invalid', parse(i.value) === null);
+    status.textContent = 'Niet opgeslagen wijzigingen';
+    status.className = 'status is-dirty';
+    updateExamples();
+  }));
+
+  document.getElementById('resetPrices')!.addEventListener('click', () => {
+    inputs.forEach((i) => { i.value = i.dataset.default!; i.classList.remove('is-invalid'); });
+    status.textContent = 'Standaardprijzen ingevuld: klik op Prijzen opslaan';
+    status.className = 'status is-dirty';
+    updateExamples();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!validate()) {
+      status.textContent = 'Vul overal een geldig bedrag in (bv. 4,50)';
+      status.className = 'status is-error';
+      return;
+    }
+    const prices = Object.fromEntries(inputs.map((i) => [i.name, parse(i.value)]));
+    saveBtn.disabled = true;
+    status.textContent = 'Bezig met opslaan…';
+    status.className = 'status';
+    try {
+      const res = await fetch('/admin/api/prices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prices }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      inputs.forEach((i) => { const v = data.prices?.[i.name]; if (typeof v === 'number') i.value = v.toFixed(2).replace('.', ','); });
+      status.textContent = '✓ Prijzen opgeslagen';
+      status.className = 'status is-ok';
+      updateExamples();
+    } catch {
+      status.textContent = 'Opslaan mislukt, probeer opnieuw.';
+      status.className = 'status is-error';
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (status.classList.contains('is-dirty')) e.preventDefault();
+  });
+
+  updateExamples();
+</script>
+
+<style>
+  .intro { font-size: 0.9rem; color: #64748b; margin: 0 0 1.5rem; max-width: 48rem; }
+  .price-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.25rem; align-items: start; padding-bottom: 6rem; }
+  .price-card { background: white; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem 1.5rem; }
+  .price-card h2 { font-size: 1.05rem; font-weight: 600; color: #0f172a; margin: 0 0 0.25rem; display: flex; align-items: center; gap: 0.5rem; }
+  .price-card h2 i { color: #e8788a; width: 1.25rem; text-align: center; }
+  .card-text { font-size: 0.82rem; color: #64748b; margin: 0 0 0.75rem; }
+  .price-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.25rem 1rem; padding: 0.7rem 0; border-top: 1px solid #f1f5f9; }
+  .price-label { font-size: 0.9rem; font-weight: 500; color: #1e293b; display: flex; flex-direction: column; }
+  .price-label small { font-size: 0.72rem; font-weight: 400; color: #94a3b8; }
+  .price-input { display: flex; align-items: center; gap: 0.4rem; }
+  .euro { color: #64748b; font-weight: 600; }
+  .price-input input { width: 6rem; padding: 0.5rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 0.6rem; font-size: 1rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .price-input input:focus { outline: none; border-color: #e8788a; box-shadow: 0 0 0 3px rgba(232, 120, 138, 0.2); }
+  .price-input input.is-invalid { border-color: #dc2626; background: #fef2f2; }
+  .unit { font-size: 0.75rem; color: #94a3b8; width: 4.75rem; }
+  .example { grid-column: 1 / -1; font-size: 0.78rem; color: #be4d60; }
+  .example:empty { display: none; }
+  .save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 1rem; padding: 0.85rem 1.5rem; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-top: 1px solid #e2e8f0; }
+  @media (min-width: 769px) { .save-bar { left: 260px; } }
+  .status { margin-left: auto; font-size: 0.85rem; color: #64748b; }
+  .status.is-ok { color: #15803d; }
+  .status.is-error { color: #dc2626; }
+  .status.is-dirty { color: #b45309; }
+  .btn-save { padding: 0.65rem 1.25rem; border: none; border-radius: 999px; background: #e8788a; color: white; font-weight: 600; cursor: pointer; display: inline-flex; gap: 0.5rem; align-items: center; }
+  .btn-save:hover { background: #d45a6a; }
+  .btn-save:disabled { opacity: 0.6; cursor: wait; }
+  .btn-reset { padding: 0.55rem 0.9rem; border: 1px solid #e2e8f0; border-radius: 999px; background: white; color: #475569; font-size: 0.8rem; cursor: pointer; }
+  @media (max-width: 640px) {
+    .save-bar { flex-wrap: wrap; gap: 0.5rem; }
+    .status { order: 3; width: 100%; margin: 0; }
+    .btn-save { margin-left: auto; }
+    .unit { width: auto; }
+  }
+</style>

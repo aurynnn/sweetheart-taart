@@ -10,6 +10,7 @@
     PRODUCTS, EVENTS, CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, TOPPERS, MINI_TYPES, KOEKJES_QTY, MINI_MAX, MAX_ITEMS,
     EMAIL_RE, isValidPhone, itemPrice, itemSummary, validateItem, formatEuro, optionLabel, productName, itemDeposit, cakeFlavor, cakeSize, layerFlavors, flavorCategory, MAX_FORM_PERSONS,
     KOEKJE_FLAVORS, MINI_FLAVOR_PARTS, MINI_FLAVOR_DEFAULT, miniFlavorParts, KERST_PRODUCTS, kerstProduct, KERST, KERST_INTRO, kerstSlotLabel,
+    applyPrices, miniUnitPrice, type Prices,
   } from '../../lib/catalog';
   import AanvraagCalendar from './AanvraagCalendar.svelte';
   import Confetti from './Confetti.svelte';
@@ -18,7 +19,10 @@
 
   // form="kerst": the short Kerstcollectie form (KERST_PRODUCTS: only cookies or the pie, a
   // quantity and optional notes). /aanvraag uses 'standaard', /kerst uses 'kerst' (which one is live: Admin → Instellingen).
-  let { form = 'standaard' }: { form?: 'standaard' | 'kerst' } = $props();
+  let { form = 'standaard', prices }: { form?: 'standaard' | 'kerst'; prices?: Prices } = $props();
+  // The owner's current prices (Admin → Prijzen), so the browser shows what the server will store
+  // svelte-ignore state_referenced_locally
+  if (prices) applyPrices(prices);
   let isKerst = $derived(form === 'kerst');
   // Products offered on the products step, in one shape for both forms
   let PICKABLE = $derived(isKerst
@@ -572,7 +576,7 @@
                     <div class="tiles tiles-2">
                       {#each MINI_TYPES as o}
                         <button type="button" class="tile" class:is-on={editor.miniType === o.value} aria-pressed={editor.miniType === o.value} onclick={() => setMiniType(o.value)}>
-                          <strong>{o.label}</strong><span>vanaf {o.min} stuks</span>
+                          <strong>{o.label}</strong><span>vanaf {o.min} stuks · {formatEuro(Math.round(o.min * miniUnitPrice(o.value) * 100) / 100)}</span>
                         </button>
                       {/each}
                     </div>

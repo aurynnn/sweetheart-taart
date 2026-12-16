@@ -8,6 +8,13 @@ import GalleryModal from '../components/GalleryModal.svelte';
 import CollectionHero from '../components/collection/CollectionHero.astro';
 import FeatureCard from '../components/collection/FeatureCard.astro';
 import { listMedia, randomHeroPhotos } from '../lib/r2';
+import { PRICES, MINI_TYPES, euroShort, miniFrom } from '../lib/catalog';
+
+// Prices from Admin → Prijzen: "€39,60 voor 12 stuks, per 6 extra +€19,80"
+const miniPrices = MINI_TYPES.map((t) => {
+  const unit = t.value === 'mini-cupcakes' ? PRICES.miniCupcake : PRICES.cupcake;
+  return `${t.label}: ${euroShort(Math.round(t.min * unit * 100) / 100)} voor ${t.min} stuks, per ${t.step} extra +${euroShort(Math.round(t.step * unit * 100) / 100)}`;
+});
 
 const R2 = (env('PUBLIC_R2_BASE_URL') || '').replace(/\/$/, '');
 const mini = (key: string) => `${R2}/mini-collectie/images/${key}`;
@@ -42,7 +49,7 @@ const cupcakeOptions = [
       product="mini-gebak"
       ctaLabel="Bestellen"
       photos={heroPhotos}
-      highlights={[{ icon: 'fa-wand-magic-sparkles', label: 'Volledig op maat' }, { icon: 'fa-print', label: 'Met foto of logo' }, { icon: 'fa-euro-sign', label: 'Vanaf €9 per 12' }]}
+      highlights={[{ icon: 'fa-wand-magic-sparkles', label: 'Volledig op maat' }, { icon: 'fa-print', label: 'Met foto of logo' }, { icon: 'fa-euro-sign', label: `Vanaf ${euroShort(miniFrom().price)}` }]}
     />
 
     <!-- Products -->
@@ -91,7 +98,7 @@ const cupcakeOptions = [
                 </div>
               </>
             ))}
-            <p class="mini-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> De prijs hangt af van de gebruikte producten — je krijgt de definitieve prijs na je aanvraag.</p>
+            <p class="mini-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {miniPrices.join(' · ')}. Je krijgt de definitieve prijs na je aanvraag.</p>
             <a href="/aanvraag?product=mini-gebak" class="btn btn-primary btn-shine c-cta-wide" data-magnetic="0.15">
               Vraag je mini's aan <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </a>

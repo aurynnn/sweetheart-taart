@@ -7,7 +7,7 @@ import GalleryModal from '../components/GalleryModal.svelte';
 import CollectionHero from '../components/collection/CollectionHero.astro';
 import feestcollectieMedia from '../data/feestcollectie-media.json';
 import { listMedia, randomHeroPhotos, type MediaItem } from '../lib/r2';
-import { CAKE_SIZES, CAKE_FLAVORS } from '../lib/catalog';
+import { CAKE_SIZES, CAKE_FLAVORS, euroShort } from '../lib/catalog';
 
 // Live from R2 (cached), with the checked-in list as fallback when R2 is unreachable
 const galleryImages = await listMedia('feestcollectie', feestcollectieMedia as MediaItem[]);
@@ -47,7 +47,7 @@ const FLAVOR_ICONS: Record<string, string> = {
 const minPrice = CAKE_SIZES[0].base;
 ---
 
-<Layout title="Feestcollectie" description="Feesttaarten op maat vanaf 8 personen (€88): vullingen met verse room en mascarpone, Swiss Meringue botercrème, volledig in jouw thema. Alle smaken op een rij." bodyClass="collection-page">
+<Layout title="Feestcollectie" description={`Feesttaarten op maat vanaf 8 personen (${euroShort(minPrice)}): vullingen met verse room en mascarpone, Swiss Meringue botercrème, volledig in jouw thema. Alle smaken op een rij.`} bodyClass="collection-page">
   <Header />
 
   <main id="feestcollectie-main" class="collection">
