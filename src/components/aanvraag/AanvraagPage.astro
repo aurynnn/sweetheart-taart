@@ -52,9 +52,11 @@ const faqs = [
     <section id="aanvraag-hero" class="aanvraag-hero grain">
       <SprinkleField cupcakes={6} hearts={20} seed={11} mask="center" theme={isKerst ? 'kerst' : 'default'} />
       <div class="container relative z-10 text-center">
-        <span class="hero-pill animate-on-load">
-          <i class="fa-solid fa-heart" aria-hidden="true"></i> Vrijblijvend · in 2 minuten
-        </span>
+        {!isKerst && (
+          <span class="hero-pill animate-on-load">
+            <i class="fa-solid fa-heart" aria-hidden="true"></i> Vrijblijvend · in 2 minuten
+          </span>
+        )}
         <SplitHeading class="aanvraag-title" text={isKerst ? 'Bestel je kransekage' : 'Vraag jouw taart aan'} />
         <p class="aanvraag-sub animate-on-load stagger-2">
           <span class="sub-long">{isKerst

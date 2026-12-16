@@ -51,7 +51,7 @@ export interface KerstProduct {
 export const KERST_PRODUCTS: KerstProduct[] = [
   { id: 'kransekage-groot', name: 'Kransekage groot', tagline: 'De feestelijke kransekage-toren · 30–34 porties', image: '/images/cards/kransekage-groot-640.webp', icon: 'fa-cake-candles',
     emailImage: '/images/cards/kransekage-groot-email.jpg', price: 75, portions: '30–34 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
-  { id: 'kransekage-medium', name: 'Kransekage medium', tagline: 'Dezelfde lekkernij, kleiner · 8–10 porties', image: '/images/cards/kransekage-medium-640.webp?v=2', icon: 'fa-cake-candles',
+  { id: 'kransekage-medium', name: 'Kransekage medium', tagline: 'Dezelfde lekkernij, kleiner · 8–10 porties', image: '/images/cards/kransekage-medium-640.webp?v=3', icon: 'fa-cake-candles',
     emailImage: '/images/cards/kransekage-medium-email.jpg?v=2', price: 26, portions: '8–10 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
 ];
 
