@@ -6,8 +6,8 @@ interface Props {
 }
 
 const { title = "Ik bespreek graag jouw droomtaart", subtitle = "Neem contact op voor een vrijblijvend gesprek over jouw wensen." } = Astro.props;
-import { orderPath } from '../lib/orderForm';
-const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
+import { ORDER_PATH } from '../lib/orderForm';
+const orderHref = ORDER_PATH; // the full aanvraag; only the home hero's button leads to /kerst
 ---
 
 <section class="section bg-[var(--color-primary)] text-white relative overflow-hidden">

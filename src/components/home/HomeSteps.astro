@@ -10,8 +10,8 @@ import SprinkleField from '../SprinkleField.astro';
 import { STEPS } from '../../data/home';
 
 const last = STEPS.length - 1;
-import { orderPath } from '../../lib/orderForm';
-const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
+import { ORDER_PATH } from '../../lib/orderForm';
+const orderHref = ORDER_PATH; // the full aanvraag; only the home hero's button leads to /kerst
 ---
 
 <section id="home-steps" class="steps grain" aria-labelledby="home-steps-title">

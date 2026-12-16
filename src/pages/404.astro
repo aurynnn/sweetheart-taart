@@ -2,8 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { orderPath } from '../lib/orderForm';
-const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
+import { ORDER_PATH } from '../lib/orderForm';
+const orderHref = ORDER_PATH; // the full aanvraag; only the home hero's button leads to /kerst
 ---
 
 <Layout title="Pagina niet gevonden">

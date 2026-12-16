@@ -1,7 +1,8 @@
-// src/lib/orderForm.ts — Which order form is live: the full aanvraag ('standaard')
-// on /aanvraag, or the short Kerstcollectie form ('kerst': the kransekage, KERST_PRODUCTS + KERST
-// in catalog.ts) on /kerst. The switched-off page redirects to the live one.
-// Switched in Admin → Instellingen → Bestelformulier.
+// src/lib/orderForm.ts — Is the Kerstcollectie on? The full aanvraag on /aanvraag is always open;
+// 'kerst' additionally opens the short Kerstcollectie form on /kerst (the kransekage, KERST_PRODUCTS +
+// KERST in catalog.ts). Then only the hero's "Bestellen" button leads to /kerst; every other button
+// (header, menu, collection pages, footer, …) keeps going to /aanvraag. With 'standaard', /kerst
+// redirects to /aanvraag. Switched in Admin → Instellingen → Bestelformulier.
 // Stored in app_settings['order_form'] (no migration needed); missing = 'standaard'.
 
 import { d1Query } from './d1';
@@ -37,7 +38,7 @@ export async function saveOrderForm(value: OrderForm): Promise<void> {
   cache = { at: Date.now(), value };
 }
 
-/** Product ids a customer may order through the public form while `form` is active. */
+/** Product ids of each form's page: /aanvraag (PRODUCTS) and /kerst (KERST_PRODUCTS). */
 export function productsFor(form: OrderForm): string[] {
   return (form === 'kerst' ? KERST_PRODUCTS : PRODUCTS).map((p) => p.id);
 }
@@ -57,7 +58,15 @@ export function otherFormUrl(url: URL, path: string): string {
   return path + url.search + url.hash;
 }
 
-/** Where the site's "Bestellen" buttons go: the page of the form that is switched on. */
-export async function orderPath(): Promise<string> {
-  return FORM_PATHS[await getOrderForm()];
+/** Is the Kerstcollectie on (the /kerst form open, Christmas styling on the buttons and hero)? */
+export async function kerstActive(): Promise<boolean> {
+  return (await getOrderForm()) === 'kerst';
+}
+
+/** Where the site's "Bestellen" buttons go: always the full aanvraag. */
+export const ORDER_PATH = FORM_PATHS.standaard;
+
+/** The home hero's "Bestellen" button: /kerst while the Kerstcollectie is on, else /aanvraag. */
+export async function heroOrderPath(): Promise<string> {
+  return (await kerstActive()) ? FORM_PATHS.kerst : FORM_PATHS.standaard;
 }

@@ -14,8 +14,8 @@ const {
 } = Astro.props;
 import KerstDecor from './ui/KerstDecor.astro';
 import KerstSnow from './ui/KerstSnow.astro';
-import { orderPath } from '../lib/orderForm';
-const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
+import { heroOrderPath } from '../lib/orderForm';
+const orderHref = await heroOrderPath(); // /kerst while the Kerstcollectie is on (the only button that goes there), else /aanvraag
 const kerst = orderHref === '/kerst';
 ---
 

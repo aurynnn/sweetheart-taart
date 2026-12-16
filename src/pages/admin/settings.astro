@@ -11,10 +11,10 @@ import { getOrderForm, FORM_PATHS } from '../../lib/orderForm';
 const calendarConnection = await getConnection();
 const orderForm = await getOrderForm();
 const FORMS = [
-  { value: 'standaard', path: FORM_PATHS.standaard, icon: 'fa-cake-candles', title: 'Gewoon aanvraagformulier',
-    text: 'Feesttaart, koekjes en mini-gebak, volledig op maat.' },
-  { value: 'kerst', path: FORM_PATHS.kerst, icon: 'fa-tree', title: 'Kerstcollectie',
-    text: 'Enkel de kransekage (groot of medium). Bestellen tot 20 december, afhalen 24 december.' },
+  { value: 'standaard', path: FORM_PATHS.standaard, icon: 'fa-cake-candles', title: 'Enkel het gewone aanvraagformulier',
+    text: 'Feesttaart, koekjes en mini-gebak, volledig op maat. Alle knoppen gaan naar /aanvraag, geen kerstversiering.' },
+  { value: 'kerst', path: FORM_PATHS.kerst, icon: 'fa-tree', title: 'Gewoon formulier + Kerstcollectie',
+    text: 'De knop midden op de homepagina gaat naar de kransekage (bestellen tot 20 december, afhalen 24 december). Alle andere knoppen blijven naar het gewone formulier gaan.' },
 ];
 const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t}.ics`).catch(() => null);
 ---
@@ -23,7 +23,7 @@ const feedUrl = await getFeedToken().then((t) => `${Astro.url.origin}/agenda/${t
   <div class="settings-section" id="bestelformulier">
     <h2>Bestelformulier</h2>
     <p class="section-description">
-      Kies welk formulier klanten kunnen gebruiken. Het andere staat uit: wie dat adres opent, komt automatisch op het actieve formulier. Bestellingen komen gewoon binnen bij Aanvragen.
+      Het gewone aanvraagformulier (/aanvraag) staat altijd open. Zet hier de Kerstcollectie (/kerst) aan of uit: dan krijgt de site ook sneeuw en kerstversiering. Bestellingen komen gewoon binnen bij Aanvragen.
     </p>
     <div class="settings-card">
       <div class="form-choices" role="radiogroup" aria-label="Actief bestelformulier">

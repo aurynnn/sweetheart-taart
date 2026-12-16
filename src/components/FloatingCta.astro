@@ -3,10 +3,10 @@
 // screen and hides again near the footer so it never covers the contact details.
 // On phones it becomes a wide, thumb-reachable bar at the bottom of the screen.
 import KerstDecor from './ui/KerstDecor.astro';
-import { orderPath } from '../lib/orderForm';
-const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
-const kerst = orderHref === '/kerst';
-const label = orderHref === '/kerst' ? 'Bestel je kransekage' : 'Start je aanvraag';
+import { ORDER_PATH, kerstActive } from '../lib/orderForm';
+const orderHref = ORDER_PATH; // the full aanvraag; only the home hero's button leads to /kerst
+const kerst = await kerstActive(); // Christmas styling while the Kerstcollectie is on
+const label = 'Start je aanvraag';
 ---
 
 <a href={orderHref} id="floating-cta" class:list={["floating-cta btn-shine", { "btn-kerst": kerst }]} aria-label={label}>
