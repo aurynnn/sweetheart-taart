@@ -1,13 +1,10 @@
 ---
-// /aanvraag — the full aanvraag form. While the Kerstcollectie is switched on
-// (Admin → Instellingen → Bestelformulier) visitors are sent to /kerst instead.
-// A logged-in admin can still look at it: /aanvraag?voorbeeld
+// /aanvraag — the full aanvraag form. Always open, also while the Kerstcollectie is on
+// (then /kerst is open as well; only the home hero's button leads there).
 import AanvraagPage from '../components/aanvraag/AanvraagPage.astro';
-import { getOrderForm, mayPreview, otherFormUrl } from '../lib/orderForm';
 
 // Old preview link /aanvraag?voorbeeld=kerst → /kerst?voorbeeld
 if (Astro.url.searchParams.get('voorbeeld') === 'kerst') return Astro.redirect('/kerst?voorbeeld', 302);
-if ((await getOrderForm()) === 'kerst' && !mayPreview(Astro)) return Astro.redirect(otherFormUrl(Astro.url, '/kerst'), 302);
 ---
 
 <AanvraagPage form="standaard" />

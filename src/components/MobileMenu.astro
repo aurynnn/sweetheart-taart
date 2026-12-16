@@ -6,9 +6,9 @@ import { NAV_LINKS, isCurrent } from '../config/navigation';
 
 const pathname = Astro.url.pathname;
 import KerstDecor from './ui/KerstDecor.astro';
-import { orderPath } from '../lib/orderForm';
-const orderHref = await orderPath(); // /aanvraag, or /kerst while the Kerstcollectie is on
-const kerst = orderHref === '/kerst';
+import { ORDER_PATH, kerstActive } from '../lib/orderForm';
+const orderHref = ORDER_PATH; // the full aanvraag; only the home hero's button leads to /kerst
+const kerst = await kerstActive(); // Christmas styling while the Kerstcollectie is on
 ---
 
 <div id="mobile-menu" class="mobile-menu" role="dialog" aria-modal="true" aria-label="Menu" data-lenis-prevent>

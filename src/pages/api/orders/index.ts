@@ -106,12 +106,15 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       if (!isValidPhone(phone)) return json({ success: false, error: 'Vul een geldig telefoonnummer in' }, 400);
       if (!/^\d{2}:\d{2}$/.test(time)) return json({ success: false, error: 'Kies een ophaalmoment' }, 400);
       if (items.length === 0) return json({ success: false, error: 'Voeg minstens één product toe' }, 400);
-      // Only the products of the form that is switched on (Admin → Instellingen → Bestelformulier)
-      const orderForm = await getOrderForm();
-      if (orderForm === 'kerst' && !kerstOrderingOpen()) {
+      // A Kerstcollectie order (only kransekage, only while it is on) or a normal aanvraag (always open)
+      const kerstOrder = items.some((item: any) => productsFor('kerst').includes(item?.product));
+      if (kerstOrder && (await getOrderForm()) !== 'kerst') {
+        return json({ success: false, error: 'De Kerstcollectie kan je momenteel niet meer bestellen. Vernieuw de pagina en probeer opnieuw.', code: 'form_changed' }, 409);
+      }
+      if (kerstOrder && !kerstOrderingOpen()) {
         return json({ success: false, error: `Kerstbestellingen konden tot ${KERST.orderUntilLabel}. Neem gerust contact op.`, code: 'form_changed' }, 409);
       }
-      const allowed = productsFor(orderForm);
+      const allowed = productsFor(kerstOrder ? 'kerst' : 'standaard');
       for (const item of items) {
         if (!allowed.includes(item?.product)) {
           return json({ success: false, error: 'Dit product kan je momenteel niet bestellen. Vernieuw de pagina en probeer opnieuw.', code: 'form_changed' }, 409);
@@ -121,7 +124,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       }
 
       // Kerstcollectie: pickup only on the 24 December morning, in its own slots (outside the daily capacity)
-      if (orderForm === 'kerst') {
+      if (kerstOrder) {
         if (date !== KERST.pickupDate || !KERST.pickupTimes.includes(time)) {
           return json({ success: false, error: `Ophalen kan enkel op ${KERST.pickupLabel} tussen 9u en 12u.`, code: 'time_unavailable' }, 400);
         }
