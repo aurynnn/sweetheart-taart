@@ -576,7 +576,7 @@
                     <div class="tiles tiles-2">
                       {#each MINI_TYPES as o}
                         <button type="button" class="tile" class:is-on={editor.miniType === o.value} aria-pressed={editor.miniType === o.value} onclick={() => setMiniType(o.value)}>
-                          <strong>{o.label}</strong><span>vanaf {o.min} stuks · {formatEuro(Math.round(o.min * miniUnitPrice(o.value) * 100) / 100)}</span>
+                          <strong>{o.label}</strong><span>{o.min} stuks vanaf {formatEuro(Math.round(o.min * miniUnitPrice(o.value) * 100) / 100)}</span>
                         </button>
                       {/each}
                     </div>
