@@ -27,7 +27,7 @@ const calc = {
 const personSteps = [...new Set(CAKE_SIZES.map(s => s.persons))];
 
 const others = [
-  { icon: 'fa-cookie-bite', title: 'Koekjes', price: `€${KOEKJE_PRICE.toFixed(2).replace('.', ',')}`, unit: 'per koekje', text: `Elk koekje een klein kunstwerkje, versierd naar wens. Vanaf ${KOEKJES_QTY.min} stuks.`, href: '/koekjescollectie' },
+  { icon: 'fa-cookie-bite', title: 'Koekjes', from: true, price: `€${KOEKJE_PRICE.toFixed(2).replace('.', ',')}`, unit: 'per koekje', text: `Elk koekje een klein kunstwerkje, versierd naar wens. Vanaf ${KOEKJES_QTY.min} stuks.`, href: '/koekjescollectie' },
   { icon: 'fa-ice-cream', title: 'Mini-gebak', price: '€9', unit: 'per 12 stuks', text: 'Cupcakes en mini cupcakes, volledig op maat.', href: '/mini-collectie' },
   { icon: 'fa-wand-magic-sparkles', title: 'Extra decoratie', price: 'op maat', unit: 'vooraf afgesproken', text: 'Geboetseerde figuren, 3D-taarten of kunststof toppers.', href: '/aanvraag' },
 ];
@@ -162,7 +162,7 @@ const payment = [
             <a href={o.href} class={`other animate-on-scroll stagger-${i + 1}`} data-tilt="8">
               <span class="other-icon"><i class={`fa-solid ${o.icon}`} aria-hidden="true"></i></span>
               <h3>{o.title}</h3>
-              <p class="other-price"><strong>{o.price}</strong> {o.unit}</p>
+              <p class="other-price">{o.from && 'Vanaf '}<strong>{o.price}</strong> {o.unit}</p>
               <p>{o.text}</p>
             </a>
           ))}
