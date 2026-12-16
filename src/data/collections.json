@@ -7,7 +7,7 @@
       "href": "/feestcollectie",
       "badge": "Populair",
       "features": [
-        "Vanaf 8 personen (€88)",
+        "Vanaf 8 personen ({cakeFrom})",
         "Luchtige biscuit",
         "Vullingen met verse room & mascarpone",
         "Swiss Meringue botercrème"
@@ -45,7 +45,7 @@
       "features": [
         "Koekjes op stok",
         "Verschillende verpakkingen",
-        "Vanaf €4,50 per koekje"
+        "Vanaf {koekje} per koekje"
       ]
     },
     {

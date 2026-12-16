@@ -12,12 +12,15 @@ import HomeTestimonials from '../components/home/HomeTestimonials.astro';
 import HomeInfo from '../components/home/HomeInfo.astro';
 
 import collectionsData from '../data/collections.json';
+import { PRICES, euroShort } from '../lib/catalog';
 import { OCCASIONS } from '../data/home';
 import { cakesBakedCount } from '../lib/orderRepo';
 
 const collections = collectionsData.collections
   .filter((c) => c.id !== 'vaste-collectie' && c.id !== 'afternoon-tea')
-  .slice(0, 3);
+  .slice(0, 3)
+  // Prices in the feature lines come from Admin → Prijzen
+  .map((c) => ({ ...c, features: c.features.map((f) => f.replace('{cakeFrom}', euroShort(PRICES.cakeBase)).replace('{koekje}', euroShort(PRICES.koekje))) }));
 const cakesBaked = await cakesBakedCount();
 ---
 

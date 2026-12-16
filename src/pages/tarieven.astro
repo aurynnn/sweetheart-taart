@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ContactCTA from '../components/ContactCTA.astro';
-import { CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, KOEKJE_PRICE, KOEKJES_QTY, formatEuroNl } from '../lib/catalog';
+import { CAKE_SIZES, CAKE_FLAVORS, FLAVOR_CATEGORIES, PRICES, MINI_TYPES, KOEKJES_QTY, formatEuroNl, euroShort, miniFrom } from '../lib/catalog';
 import { SITE } from '../config/site';
 
 // Everything comes from the catalog, so this page, the order form and stored totals always match
@@ -27,15 +27,15 @@ const calc = {
 const personSteps = [...new Set(CAKE_SIZES.map(s => s.persons))];
 
 const others = [
-  { icon: 'fa-cookie-bite', title: 'Koekjes', from: true, price: `€${KOEKJE_PRICE.toFixed(2).replace('.', ',')}`, unit: 'per koekje', text: `Elk koekje een klein kunstwerkje, versierd naar wens. Vanaf ${KOEKJES_QTY.min} stuks.`, href: '/koekjescollectie' },
-  { icon: 'fa-ice-cream', title: 'Mini-gebak', price: '€9', unit: 'per 12 stuks', text: 'Cupcakes en mini cupcakes, volledig op maat.', href: '/mini-collectie' },
+  { icon: 'fa-cookie-bite', title: 'Koekjes', from: true, price: euroShort(PRICES.koekje), unit: 'per koekje', text: `Elk koekje een klein kunstwerkje, versierd naar wens. Vanaf ${KOEKJES_QTY.min} stuks.`, href: '/koekjescollectie' },
+  { icon: 'fa-ice-cream', title: 'Mini-gebak', from: true, price: euroShort(miniFrom().price), unit: `voor ${miniFrom().qty} ${miniFrom().label}`, text: `Cupcakes vanaf ${euroShort(Math.round(MINI_TYPES[0].min * PRICES.cupcake * 100) / 100)} voor ${MINI_TYPES[0].min} stuks. Volledig op maat.`, href: '/mini-collectie' },
   { icon: 'fa-wand-magic-sparkles', title: 'Extra decoratie', price: 'op maat', unit: 'vooraf afgesproken', text: 'Geboetseerde figuren, 3D-taarten of kunststof toppers.', href: '/aanvraag' },
 ];
 
 const payment = [
   { icon: 'fa-paper-plane', title: 'Vrijblijvende aanvraag', text: 'Je kiest je taart en ophaalmoment online. Je betaalt nog niets.' },
   { icon: 'fa-circle-check', title: 'Bevestiging', text: 'Ik bekijk je aanvraag en bevestig ze per e-mail, met een betaallink voor het voorschot.' },
-  { icon: 'fa-credit-card', title: 'Voorschot binnen 3 dagen', text: 'Pas dan is je bestelling definitief. €50 tot 14 p. · €75 tot 26 p. · €100 vanaf 28 p.' },
+  { icon: 'fa-credit-card', title: 'Voorschot binnen 3 dagen', text: `Pas dan is je bestelling definitief. ${euroShort(PRICES.deposit1)} tot 14 p. · ${euroShort(PRICES.deposit2)} tot 26 p. · ${euroShort(PRICES.deposit3)} vanaf 28 p.` },
   { icon: 'fa-gift', title: 'Saldo bij het ophalen', text: 'Contant of met Payconiq, wanneer je je taart komt halen.' },
 ];
 ---
@@ -68,7 +68,7 @@ const payment = [
             <span class="c-price-label">Jouw taart</span>
             <span class="c-price-amount">€<span data-out="price">{minPrice}</span></span>
             <span class="c-price-unit" data-out="summary">8 personen · 1 laag</span>
-            <small><span data-out="pp">€ 11,00</span> per persoon · voorschot <span data-out="deposit">€ 50,00</span></small>
+            <small><span data-out="pp">{formatEuroNl(Math.round(CAKE_SIZES[0].base / CAKE_SIZES[0].persons * 100) / 100)}</span> per persoon · voorschot <span data-out="deposit">{formatEuroNl(CAKE_SIZES[0].deposit)}</span></small>
           </div>
 
           <div class="c-price-body calc-body">

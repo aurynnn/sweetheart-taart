@@ -9,7 +9,7 @@ import SprinkleField from '../SprinkleField.astro';
 import AanvraagWizard from './AanvraagWizard.svelte';
 import { SITE } from '../../config/site';
 import DirectionsButton from '../ui/DirectionsButton.astro';
-import { KERST, kerstOrderingOpen } from '../../lib/catalog';
+import { KERST, PRICES, kerstOrderingOpen } from '../../lib/catalog';
 import type { OrderForm } from '../../lib/orderForm';
 
 interface Props { form: OrderForm }
@@ -91,7 +91,7 @@ const faqs = [
               <p>Bestellen voor kerst kon tot {KERST.orderUntilLabel}. Heb je nog een vraag? Bel of mail me gerust.</p>
               <p><a href={SITE.phone.href}>{SITE.phone.display}</a> · <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
             </div>
-          ) : <AanvraagWizard client:load form={form} />}
+          ) : <AanvraagWizard client:load form={form} prices={{ ...PRICES }} />}
         </div>
       </div>
     </section>

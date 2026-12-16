@@ -23,10 +23,69 @@ export interface AanvraagItem {
   imagePreview?: string;
 }
 
+// ── Prices ───────────────────────────────────────────────────────────────
+// Every price lives in PRICES. DEFAULT_PRICES are the client's price list; the owner changes them in
+// Admin → Prijzen (stored in app_settings['prices'], src/lib/prices.ts). The server applies the stored
+// prices before each request (middleware) and passes them to the order form, which applies them in the
+// browser too, so the price the customer sees is the price that is stored.
+
+export interface Prices {
+  /** Feesttaart: 8 persons, 1 layer */
+  cakeBase: number;
+  /** Feesttaart: per extra person */
+  cakePerPerson: number;
+  /** Stacking fee (dowels, boards, heavier box, stacking work) for 2 and 3 layers */
+  stack2: number;
+  stack3: number;
+  /** Deposit: 8–14 p., 16–26 p., from 28 p. */
+  deposit1: number;
+  deposit2: number;
+  deposit3: number;
+  /** Flavour surcharge per person, categories 1–3 */
+  cat1: number;
+  cat2: number;
+  cat3: number;
+  /** Per decorated cookie */
+  koekje: number;
+  /** Per cupcake / per mini cupcake */
+  cupcake: number;
+  miniCupcake: number;
+  /** Kerstcollectie, per taart */
+  kransekageGroot: number;
+  kransekageMedium: number;
+}
+
+export const DEFAULT_PRICES: Prices = {
+  cakeBase: 88, cakePerPerson: 6, stack2: 15, stack3: 30,
+  deposit1: 50, deposit2: 75, deposit3: 100,
+  cat1: 0.6, cat2: 1.2, cat3: 1.8,
+  koekje: 4.5,
+  // Client, 16 dec 2026: cupcakes from €39,60 for 12 (per 6 more), mini cupcakes from €36 for 24 (per 12 more)
+  cupcake: 3.3, miniCupcake: 1.5,
+  kransekageGroot: 75, kransekageMedium: 26,
+};
+
+export const PRICES: Prices = { ...DEFAULT_PRICES };
+
+/** Keeps only known keys with a sane amount (0–5000, rounded to cents); the rest falls back to the default. */
+export function cleanPrices(raw: unknown): Prices {
+  const out: Prices = { ...DEFAULT_PRICES };
+  if (raw && typeof raw === 'object') {
+    for (const key of Object.keys(DEFAULT_PRICES) as Array<keyof Prices>) {
+      const v = Number((raw as Record<string, unknown>)[key]);
+      if ((raw as Record<string, unknown>)[key] !== '' && (raw as Record<string, unknown>)[key] != null && Number.isFinite(v) && v >= 0 && v <= 5000) out[key] = Math.round(v * 100) / 100;
+    }
+  }
+  return out;
+}
+
+/** Short Dutch price: €88, €4,50 */
+export const euroShort = (n: number) => '€' + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
+
 export const PRODUCTS: Array<{ id: ProductId; name: string; tagline: string; image: string; icon: string; from: string }> = [
-  { id: 'feesttaart', name: 'Feesttaart', tagline: 'Luchtige biscuit met verse room & mascarpone, vanaf 8 personen', image: '/images/cards/trouwtaart-640.webp', icon: 'fa-cake-candles', from: 'vanaf €88' },
-  { id: 'koekjes', name: 'Koekjes', tagline: 'Prachtig versierd, vanaf 24 stuks', image: '/images/cards/koekjes-640.webp', icon: 'fa-cookie-bite', from: '€4,50 per koekje' },
-  { id: 'mini-gebak', name: 'Mini-gebak', tagline: 'Cupcakes & mini cupcakes', image: '/images/cards/cupcakes-640.webp', icon: 'fa-cookie', from: 'vanaf €9' },
+  { id: 'feesttaart', name: 'Feesttaart', tagline: 'Luchtige biscuit met verse room & mascarpone, vanaf 8 personen', image: '/images/cards/trouwtaart-640.webp', icon: 'fa-cake-candles', from: '' },
+  { id: 'koekjes', name: 'Koekjes', tagline: 'Prachtig versierd, vanaf 24 stuks', image: '/images/cards/koekjes-640.webp', icon: 'fa-cookie-bite', from: '' },
+  { id: 'mini-gebak', name: 'Mini-gebak', tagline: 'Cupcakes & mini cupcakes', image: '/images/cards/cupcakes-640.webp', icon: 'fa-cookie', from: '' },
 ];
 
 // ── Kerstcollectie (seasonal order form) ────────────────────────────────
@@ -50,9 +109,9 @@ export interface KerstProduct {
 
 export const KERST_PRODUCTS: KerstProduct[] = [
   { id: 'kransekage-groot', name: 'Kransekage groot', tagline: 'De feestelijke kransekage-toren · 30–34 porties', image: '/images/cards/kransekage-groot-640.webp', icon: 'fa-cake-candles',
-    emailImage: '/images/cards/kransekage-groot-email.jpg', price: 75, portions: '30–34 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
+    emailImage: '/images/cards/kransekage-groot-email.jpg', price: DEFAULT_PRICES.kransekageGroot, portions: '30–34 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
   { id: 'kransekage-medium', name: 'Kransekage medium', tagline: 'Dezelfde lekkernij, kleiner · 8–10 porties', image: '/images/cards/kransekage-medium-640.webp?v=3', icon: 'fa-cake-candles',
-    emailImage: '/images/cards/kransekage-medium-email.jpg?v=2', price: 26, portions: '8–10 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
+    emailImage: '/images/cards/kransekage-medium-email.jpg?v=2', price: DEFAULT_PRICES.kransekageMedium, portions: '8–10 porties', qty: { min: 1, step: 1, max: 10 }, unit: 'taart' },
 ];
 
 /** Ordering closes after `orderUntil` (inclusive, Belgian time); pickup on `pickupDate` at
@@ -103,17 +162,12 @@ export const EVENTS: Option[] = [
   { value: 'anders', label: 'Anders' },
 ];
 
-// ── Feesttaart pricing (client's "Menukaart & Tarieven", nov 2026) ──────────
-// Every number from the price list lives here. Points still waiting for the
-// client's answer are marked OPEN, with the assumption used for now.
-
-/** Price per extra person on top of the smallest size of each layer count. */
-const PER_PERSON = 6;
-/** Stacking fee per layer count (dowels, cake boards, heavier box, stacking work).
- *  2 layers: €15, the difference in the price list (20 p.: €160 → €175). 3 layers: €30. */
-const STACKING_FEE: Record<1 | 2 | 3, number> = { 1: 0, 2: 15, 3: 30 };
-/** Linear base: €88 for 8 persons + €6 per extra person, plus the stacking fee. */
-const basePrice = (persons: number, layers: 1 | 2 | 3) => 88 + (persons - 8) * PER_PERSON + STACKING_FEE[layers];
+// ── Feesttaart pricing (client's "Menukaart & Tarieven", nov 2026; amounts in PRICES) ──
+// Linear base: cakeBase for 8 persons + cakePerPerson per extra person, plus the stacking fee
+// (2 layers: the difference in the original price list, 20 p.: €160 → €175).
+const stackingFee = (layers: 1 | 2 | 3) => (layers === 1 ? 0 : layers === 2 ? PRICES.stack2 : PRICES.stack3);
+const basePrice = (persons: number, layers: 1 | 2 | 3) =>
+  Math.round((PRICES.cakeBase + (persons - 8) * PRICES.cakePerPerson + stackingFee(layers)) * 100) / 100;
 
 export interface CakeSize extends Option { persons: number; layers: 1 | 2 | 3; base: number; deposit: number }
 
@@ -122,8 +176,8 @@ function makeSize(persons: number, layers: 1 | 2 | 3, base: number, deposit: num
   return { value, label: `${persons} personen`, hint: layers === 1 ? '1 laag' : `${layers} lagen`, persons, layers, base, deposit };
 }
 
-/** Deposit by persons: 8–14 p. €50 · 16–26 p. €75 · from 28 p. €100. */
-const depositFor = (persons: number) => (persons <= 14 ? 50 : persons <= 26 ? 75 : 100);
+/** Deposit by persons: 8–14 p. · 16–26 p. · from 28 p. */
+const depositFor = (persons: number) => (persons <= 14 ? PRICES.deposit1 : persons <= 26 ? PRICES.deposit2 : PRICES.deposit3);
 
 // Client's answers (18 nov 2026): 1 layer up to 20 p.; 2 layers from 16 p. (16–20 the customer
 // chooses); 3 layers from 36 p.; only even numbers (the customer rounds); more than 36 → e-mail.
@@ -138,10 +192,40 @@ export const MAX_FORM_PERSONS = 36;
 export interface FlavorCategory { id: 0 | 1 | 2 | 3; name: string; surcharge: number }
 export const FLAVOR_CATEGORIES: FlavorCategory[] = [
   { id: 0, name: 'Basis', surcharge: 0 },
-  { id: 1, name: 'Categorie 1', surcharge: 0.6 },
-  { id: 2, name: 'Categorie 2', surcharge: 1.2 },
-  { id: 3, name: 'Categorie 3', surcharge: 1.8 },
+  { id: 1, name: 'Categorie 1', surcharge: DEFAULT_PRICES.cat1 },
+  { id: 2, name: 'Categorie 2', surcharge: DEFAULT_PRICES.cat2 },
+  { id: 3, name: 'Categorie 3', surcharge: DEFAULT_PRICES.cat3 },
 ];
+
+/** Sets the prices everywhere: PRICES, the cake sizes, flavour categories, kerst products and
+ *  the "vanaf" labels. Called by the middleware (server) and the order form (browser). */
+export function applyPrices(raw: unknown): void {
+  Object.assign(PRICES, cleanPrices(raw));
+  for (const size of CAKE_SIZES) {
+    size.base = basePrice(size.persons, size.layers);
+    size.deposit = depositFor(size.persons);
+  }
+  FLAVOR_CATEGORIES[1].surcharge = PRICES.cat1;
+  FLAVOR_CATEGORIES[2].surcharge = PRICES.cat2;
+  FLAVOR_CATEGORIES[3].surcharge = PRICES.cat3;
+  KERST_PRODUCTS[0].price = PRICES.kransekageGroot;
+  KERST_PRODUCTS[1].price = PRICES.kransekageMedium;
+  const [cake, koekjes, mini] = PRODUCTS;
+  cake.from = `vanaf ${euroShort(PRICES.cakeBase)}`;
+  koekjes.from = `vanaf ${euroShort(PRICES.koekje)} per koekje`;
+  mini.from = `vanaf ${euroShort(miniFrom().price)}`;
+}
+
+/** Price per piece of a mini-gebak type. */
+export function miniUnitPrice(type: string | undefined): number {
+  return type === 'mini-cupcakes' ? PRICES.miniCupcake : PRICES.cupcake;
+}
+
+/** The cheapest minimum order of mini-gebak ("vanaf €36 voor 24 mini cupcakes"). */
+export function miniFrom(): { price: number; qty: number; label: string } {
+  const options = MINI_TYPES.map(t => ({ price: Math.round(t.min * miniUnitPrice(t.value) * 100) / 100, qty: t.min, label: t.label.toLowerCase() }));
+  return options.reduce((a, b) => (b.price < a.price ? b : a));
+}
 
 export interface CakeFlavor extends Option { category: 0 | 1 | 2 | 3; description: string }
 
@@ -284,8 +368,6 @@ export function optionLabel(options: Option[], value: string | undefined): strin
   return options.find(o => o.value === value)?.label ?? value;
 }
 
-/** Price per decorated cookie (koekjescollectie: "vanaf €4,50 per koekje", client nov 2026). */
-export const KOEKJE_PRICE = 4.5;
 
 /** Indicative price in euro. Mirrors the tariffs communicated on the collection pages. */
 export function itemPrice(item: AanvraagItem): number {
@@ -294,8 +376,11 @@ export function itemPrice(item: AanvraagItem): number {
     const surcharge = flavorCategory(item.flavor).surcharge;
     return Math.round((size.base + surcharge * size.persons) * 100) / 100;
   }
-  if (item.product === 'koekjes') return (item.quantity || KOEKJES_QTY.min) * KOEKJE_PRICE;
-  if (item.product === 'mini-gebak') return item.quantity ? Math.ceil(item.quantity / 12) * 9 : 9;
+  if (item.product === 'koekjes') return Math.round((item.quantity || KOEKJES_QTY.min) * PRICES.koekje * 100) / 100;
+  if (item.product === 'mini-gebak') {
+    const type = MINI_TYPES.find(t => t.value === item.miniType) ?? MINI_TYPES[0];
+    return Math.round((item.quantity || type.min) * miniUnitPrice(type.value) * 100) / 100;
+  }
   const kerst = kerstProduct(item.product);
   if (kerst) return Math.round((item.quantity || kerst.qty.min) * kerst.price * 100) / 100;
   return 0;
@@ -386,3 +471,6 @@ export function parseEuro(raw: unknown): number {
   const n = parseFloat(raw.replace(',', '.').replace(/[^0-9.]/g, ''));
   return isNaN(n) ? 0 : n;
 }
+
+// Fill the derived prices and labels from the defaults (the stored prices are applied later).
+applyPrices(DEFAULT_PRICES);
