@@ -26,6 +26,8 @@ export interface EmailMessage {
 
 const API_URL = 'https://api.mailersend.com/v1/email';
 const TIMEOUT_MS = 10_000;
+/** Not SITE.email: that is a Gmail address, and MailerSend only sends from our own verified domain. */
+const DEFAULT_FROM = 'nathalie@sweetheart-taart.com';
 
 export function emailConfigured(): boolean {
   return env('MAIL_ENABLED') !== 'false' && !!env('MAILERSEND_API_KEY');
@@ -62,7 +64,7 @@ export async function sendEmail(message: EmailMessage): Promise<SendResult> {
   if (!recipients.length) return { ok: false, error: 'Geen geldige ontvanger' };
 
   const body = {
-    from: { email: env('MAIL_FROM_EMAIL', SITE.email), name: env('MAIL_FROM_NAME', `${SITE.owner} van ${SITE.name}`) },
+    from: { email: env('MAIL_FROM_EMAIL', DEFAULT_FROM), name: env('MAIL_FROM_NAME', `${SITE.owner} van ${SITE.name}`) },
     to: recipients,
     reply_to: message.replyTo,
     subject: message.subject,
