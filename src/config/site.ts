@@ -8,7 +8,7 @@ export const SITE = {
   /** KBO-ondernemingsnummer (BE0123.456.789): legally required on the website — shown in the terms */
   companyNumber: 'BE 0688.861.039',
   url: 'https://sweetheart-taart.com',
-  email: 'nathalie@sweetheart-taart.com',
+  email: 'sweetheart.taart@gmail.com',
   phone: {
     display: '0486 95 32 10',
     international: '+32 486 95 32 10',
