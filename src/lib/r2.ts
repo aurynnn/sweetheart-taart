@@ -5,6 +5,7 @@
 
 import { AwsClient } from 'aws4fetch';
 import { env } from './env';
+import { isHidden } from '../data/hidden-media';
 
 export interface MediaItem {
   src: string;
@@ -57,6 +58,7 @@ const mediaCache = new Map<string, { at: number; items: MediaItem[] }>();
 
 /** All photos and videos under `<collection>/` in the bucket, newest-looking names first. */
 export async function listMedia(collection: string, fallback: MediaItem[] = []): Promise<MediaItem[]> {
+  fallback = fallback.filter((m) => !isHidden(m.src));
   const hit = mediaCache.get(collection);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.items;
   try {
@@ -66,7 +68,7 @@ export async function listMedia(collection: string, fallback: MediaItem[] = []):
     const url = (key: string) => `${publicBase}/${key.split('/').map(encodeURIComponent).join('/')}`;
     const items = keys
       .map((key): MediaItem | null => {
-        if (NOT_GALLERY.test(key)) return null;
+        if (NOT_GALLERY.test(key) || isHidden(key)) return null;
         const ext = key.slice(key.lastIndexOf('.')).toLowerCase();
         const type = IMAGE_EXT.includes(ext) ? 'image' : VIDEO_EXT.includes(ext) ? 'video' : null;
         if (!type) return null;
