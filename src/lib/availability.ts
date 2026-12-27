@@ -23,6 +23,8 @@ export interface AvailabilitySettings {
   maxOrdersPerDay: number;
   leadTimeDays: number;
   blockedDates: Array<{ date: string; reason: string; max_orders: number }>;
+  /** Days with their own number of places, set by hand */
+  limitedDates: string[];
 }
 
 const DAY_NAMES = ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag'];
@@ -111,6 +113,9 @@ export async function getAvailability(startDate: string | null, endDate: string 
     today.setHours(0, 0, 0, 0);
     const leadTimeCutoff = new Date(today);
     leadTimeCutoff.setDate(leadTimeCutoff.getDate() + leadTimeDays);
+    const leadTimeReason = leadTimeDays > 0
+      ? `Aanvragen minstens ${leadTimeDays} dag${leadTimeDays === 1 ? '' : 'en'} op voorhand`
+      : 'Datum is voorbij';
     const current = new Date(start);
 
     while (current <= end) {
@@ -136,18 +141,18 @@ export async function getAvailability(startDate: string | null, endDate: string 
           reason = override.reason || 'Vol';
           maxOrders = override.max_orders;
         } else if (override.mode === 'beperkt') {
-          isAvailable = true;
-          reason = override.reason || undefined;
           maxOrders = override.max_orders;
+          // Opens a weekday that is normally closed, but the lead time still counts: a day limited
+          // weeks ago must not stay bookable until the day itself
+          isAvailable = current >= leadTimeCutoff;
+          reason = isAvailable ? override.reason || undefined : leadTimeReason;
         } else if (override.mode === 'open') {
           isAvailable = true;
           maxOrders = override.max_orders;
         }
       } else if (current < leadTimeCutoff) {
         isAvailable = false;
-        reason = leadTimeDays > 0
-          ? `Aanvragen minstens ${leadTimeDays} dag${leadTimeDays === 1 ? '' : 'en'} op voorhand`
-          : 'Datum is voorbij';
+        reason = leadTimeReason;
       } else if (isPast) {
         isAvailable = false;
         reason = 'Datum is voorbij';
@@ -204,6 +209,7 @@ export async function getAvailability(startDate: string | null, endDate: string 
       maxOrdersPerDay: defaultMaxOrders,
       leadTimeDays,
       blockedDates,
+      limitedDates: Object.keys(overrides).filter((date) => overrides[date].mode === 'beperkt'),
     },
     availability,
   };
@@ -218,9 +224,22 @@ export async function blockDate(date: string): Promise<void> {
   );
 }
 
-/** Undo a block: the day follows the normal weekly schedule again. */
-export async function unblockDate(date: string): Promise<void> {
-  await d1Query("DELETE FROM availability_days WHERE date = ? AND mode IN ('geblokkeerd', 'vol')", [date]);
+/**
+ * Give one day its own number of free places (admin calendar). Stored as a total (orders already
+ * there + free places), so every new aanvraag takes a place and a cancelled one gives it back.
+ */
+export async function setFreeSpots(date: string, spots: number): Promise<void> {
+  await d1Query(
+    `INSERT INTO availability_days (date, mode, max_orders, reason)
+     VALUES (?, 'beperkt', (SELECT COUNT(*) FROM orders WHERE date = ? AND status != 'cancelled') + ?, NULL)
+     ON CONFLICT(date) DO UPDATE SET mode = excluded.mode, max_orders = excluded.max_orders, reason = NULL`,
+    [date, date, spots]
+  );
+}
+
+/** Undo a block or a hand-set number of places: the day follows the normal weekly schedule again. */
+export async function resetDate(date: string): Promise<void> {
+  await d1Query("DELETE FROM availability_days WHERE date = ? AND mode IN ('geblokkeerd', 'vol', 'beperkt')", [date]);
 }
 
 /** Availability of one specific date — used to validate incoming aanvragen. */
