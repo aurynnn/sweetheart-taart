@@ -1,7 +1,8 @@
 ---
-// CalendarMonthView.astro — Tab 1: month overview. Clicking a day blocks it, clicking again
-// unblocks it; every click is saved right away (POST /admin/api/block-date).
+// CalendarMonthView.astro — Tab 1: month overview. Clicking a day opens a small panel to set
+// how many places are still free, block the day, or undo that (POST /admin/api/block-date).
 import { todayIso } from '../../../lib/dates';
+import { MAX_ORDERS_LIMIT } from '../../../lib/workSettings';
 ---
 
 <div class="tab-content active" id="tab-maand">
@@ -21,7 +22,7 @@ import { todayIso } from '../../../lib/dates';
         </button>
       </div>
     </div>
-    <p class="month-hint">Klik op een dag om die te blokkeren. Klik nog eens om de dag weer vrij te geven. Wordt meteen bewaard.</p>
+    <p class="month-hint">Klik op een dag om te kiezen hoeveel plaatsen er nog vrij zijn, of om de dag te blokkeren.</p>
     <p class="month-status" id="month-status" role="status" aria-live="polite"></p>
 
     <div class="calendar-grid">
@@ -37,8 +38,29 @@ import { todayIso } from '../../../lib/dates';
       <div class="legend-item"><span class="dot orange"></span><span>Volzet</span></div>
       <div class="legend-item"><span class="dot red"></span><span>Geblokkeerd</span></div>
       <div class="legend-item"><span class="dot grey"></span><span>Gesloten</span></div>
+      <div class="legend-item"><span class="dot custom"></span><span>Plaatsen zelf ingesteld</span></div>
     </div>
   </div>
+
+  <dialog class="day-dialog" id="day-dialog" aria-labelledby="day-title">
+    <form id="day-form" novalidate>
+      <div class="day-dialog-head">
+        <h3 id="day-title"></h3>
+        <button type="button" class="nav-btn" id="day-close" aria-label="Sluiten">✕</button>
+      </div>
+      <p id="day-info"></p>
+      <label for="spots-input">Hoeveel plaatsen zijn er nog vrij?</label>
+      <div class="number-input">
+        <button type="button" id="spots-minus" aria-label="Eén plaats minder">−</button>
+        <input type="number" id="spots-input" inputmode="numeric" min={MAX_ORDERS_LIMIT.min} max={MAX_ORDERS_LIMIT.max} />
+        <button type="button" id="spots-plus" aria-label="Eén plaats meer">+</button>
+      </div>
+      <p class="day-dialog-note">Zoveel nieuwe aanvragen kunnen er nog bij. Daarna is de dag vanzelf volzet.</p>
+      <button type="submit" class="btn btn-primary">Bewaren</button>
+      <button type="button" class="btn btn-danger" id="day-block">Dag blokkeren</button>
+      <button type="button" class="btn btn-secondary" id="day-reset"></button>
+    </form>
+  </dialog>
 </div>
 
 <script>
@@ -52,10 +74,16 @@ import { todayIso } from '../../../lib/dates';
   const title = document.getElementById('month-title')!;
   const status = document.getElementById('month-status')!;
   const prev = document.getElementById('prev-month') as HTMLButtonElement;
+  const dialog = document.getElementById('day-dialog') as HTMLDialogElement;
+  const spotsInput = document.getElementById('spots-input') as HTMLInputElement;
+  const blockBtn = document.getElementById('day-block') as HTMLButtonElement;
+  const resetBtn = document.getElementById('day-reset') as HTMLButtonElement;
   const today = grid.dataset.today!;
   let [year, month] = today.split('-').map(Number); // month: 1–12
   let loadId = 0; // only the newest load may paint the grid
-  const saving = new Set<string>(); // dates with a click still being saved
+  const saving = new Set<string>(); // dates with a change still being saved
+  const days = new Map<string, { slot: Slot; blocked: boolean; custom: boolean }>(); // as last loaded
+  let openDate = ''; // the day shown in the panel
 
   const iso = (day: number) => `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const daysInMonth = () => new Date(year, month, 0).getDate();
@@ -82,7 +110,8 @@ import { todayIso } from '../../../lib/dates';
     }
   }
 
-  function paint(slot: Slot, blocked: boolean) {
+  function paint(slot: Slot, blocked: boolean, custom: boolean) {
+    days.set(slot.date, { slot, blocked, custom });
     const btn = dayButton(slot.date);
     if (!btn) return;
     const past = slot.date < today;
@@ -94,14 +123,14 @@ import { todayIso } from '../../../lib/dates';
     const label = { available: '', limited: '', full: 'Volzet', blocked: 'Geblokkeerd', closed: past ? '' : 'Gesloten' }[state];
     btn.classList.remove(...STATES);
     btn.classList.add(state);
+    btn.classList.toggle('custom', custom && !past);
     btn.disabled = past || saving.has(slot.date);
-    btn.setAttribute('aria-pressed', String(blocked));
     const count = `${slot.orders}/${slot.maxOrders}`;
     btn.querySelector('.status-text')!.innerHTML =
       (label ? `<span class="state-label">${label}</span>` : '') +
       (state === 'closed' && !slot.orders ? '' : `<span class="order-count">${count}</span>`);
     btn.setAttribute('aria-label', `${formatDate(slot.date)}: ${label || slot.reason || 'beschikbaar'}, ${count} bestellingen`);
-    btn.title = past ? '' : blocked ? 'Klik om vrij te geven' : `${state === 'closed' && slot.reason ? `${slot.reason}. ` : ''}Klik om te blokkeren`;
+    btn.title = past ? '' : `${state === 'closed' && slot.reason ? `${slot.reason}. ` : ''}Klik om aan te passen`;
   }
 
   async function load() {
@@ -112,8 +141,9 @@ import { todayIso } from '../../../lib/dates';
       const data = await res.json();
       if (id !== loadId) return;
       const blocked = new Set<string>(data.settings.blockedDates.map((b: { date: string }) => b.date));
+      const limited = new Set<string>(data.settings.limitedDates);
       for (const slot of data.availability as Slot[]) {
-        if (!saving.has(slot.date)) paint(slot, blocked.has(slot.date));
+        if (!saving.has(slot.date)) paint(slot, blocked.has(slot.date), limited.has(slot.date));
       }
     } catch (err) {
       console.error('Could not load availability:', err);
@@ -121,42 +151,74 @@ import { todayIso } from '../../../lib/dates';
     }
   }
 
-  grid.addEventListener('click', async (e) => {
+  // ── Day panel: number of free places, block, or back to the normal schedule ──
+  const setSpots = (n: number) => {
+    const min = Number(spotsInput.min), max = Number(spotsInput.max);
+    spotsInput.value = String(Math.min(max, Math.max(min, Math.round(n) || min)));
+  };
+
+  grid.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-date]');
-    if (!btn || btn.disabled) return;
-    const date = btn.dataset.date!;
-    const block = btn.getAttribute('aria-pressed') !== 'true';
+    const day = btn && !btn.disabled && days.get(btn.dataset.date!);
+    if (!day) return;
+    const { slot, blocked, custom } = day;
+    openDate = slot.date;
+    const places = (n: number) => `${n} ${n === 1 ? 'plaats' : 'plaatsen'}`;
+    document.getElementById('day-title')!.textContent = formatDate(slot.date);
+    document.getElementById('day-info')!.textContent = [
+      `${slot.orders} ${slot.orders === 1 ? 'aanvraag' : 'aanvragen'}`,
+      blocked ? 'geblokkeerd' : slot.available ? `nog ${places(slot.remaining)} vrij` : (slot.reason ?? 'gesloten'),
+    ].join(' · ');
+    setSpots(slot.remaining);
+    blockBtn.hidden = blocked;
+    resetBtn.hidden = !blocked && !custom;
+    resetBtn.textContent = blocked ? 'Dag weer vrijgeven' : 'Terug naar normaal schema';
+    dialog.showModal();
+  });
+
+  document.getElementById('spots-minus')!.addEventListener('click', () => setSpots(Number(spotsInput.value) - 1));
+  document.getElementById('spots-plus')!.addEventListener('click', () => setSpots(Number(spotsInput.value) + 1));
+  document.getElementById('day-close')!.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // backdrop
+  document.getElementById('day-form')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    setSpots(Number(spotsInput.value));
+    const spots = Number(spotsInput.value);
+    save({ spots }, `heeft nu ${spots} vrije ${spots === 1 ? 'plaats' : 'plaatsen'}`);
+  });
+  blockBtn.addEventListener('click', () => save({ blocked: true }, 'is geblokkeerd'));
+  resetBtn.addEventListener('click', () => save({ blocked: false }, 'volgt weer het normale schema'));
+
+  async function save(change: { spots: number } | { blocked: boolean }, done: string) {
+    const date = openDate;
+    dialog.close();
     saving.add(date);
-    btn.disabled = true;
-    btn.classList.add('is-saving');
-    let ok = false;
+    const btn = dayButton(date);
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('is-saving');
+    }
     try {
       const res = await fetch('/admin/api/block-date', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, blocked: block }),
+        body: JSON.stringify({ date, ...change }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) throw new Error(data.error || `HTTP ${res.status}`);
-      ok = true;
-      say(`✓ ${formatDate(date)} is ${block ? 'geblokkeerd' : 'weer vrijgegeven'}.`);
+      say(`✓ ${formatDate(date)} ${done}.`);
     } catch (err) {
       say(`Niet bewaard: ${(err as Error).message}`, true);
     }
     saving.delete(date);
+    await load();
     const current = dayButton(date); // gone when the admin moved to another month
     if (current) {
       current.classList.remove('is-saving');
       current.disabled = false;
-      if (ok) {
-        current.classList.remove(...STATES);
-        current.classList.add(block ? 'blocked' : 'available');
-        current.setAttribute('aria-pressed', String(block));
-      }
       if (document.activeElement === document.body) current.focus({ preventScroll: true });
     }
-    load();
-  });
+  }
 
   function shift(delta: number) {
     const d = new Date(year, month - 1 + delta, 1);
